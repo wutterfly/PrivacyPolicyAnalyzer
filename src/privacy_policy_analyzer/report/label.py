@@ -100,18 +100,17 @@ def _get_score_color(score: float) -> str:
     """Get color based on score."""
 
     if score > 60:
-        return "#4CAF50"  # Green
+        return "#4CAF50"
     elif score > 30:
-        return "#FFC107"  # Amber
+        return "#FFC107"
     else:
-        return "#F44336"  # Red
+        return "#F44336"
 
 
 def _format_purposes(purposes: list[str], max_display: int) -> list[str]:
     """Format purpose list, limiting to max_display items."""
     formatted = []
     for purpose in purposes[:max_display]:
-        # Convert CamelCase to spaced words
         spaced = "".join([" " + c if c.isupper() else c for c in purpose]).strip()
         formatted.append(spaced)
 
@@ -240,7 +239,6 @@ def _generate_purposes_section(
     )
     section += f'  <text x="210" y="{y_offset + 25}" class="label">Third Party Purposes:</text>\n'
 
-    # Add purpose items
     y_pos = y_offset + 42
     for i in range(max_purposes):
         if i < len(formatted_purposes):
@@ -313,7 +311,6 @@ def _generate_coverage_section(
             section += f'  <text x="175" y="{cur_y - 1}" text-anchor="middle" fill="white" style="font-size: 10px; font-weight: bold;">{merger_symbol}</text>\n'
             section += "  \n"
         if config.coverage_children:
-            # take the left slot if merger/acquisition isn't shown to occupy it
             label_x, circle_cx = (
                 (203, 360) if config.coverage_merger_acquisition else (30, 175)
             )
@@ -327,7 +324,7 @@ def _generate_coverage_section(
         section += f'  <rect x="30" y="{cur_y}" width="340" height="20" fill="#e0e0e0" rx="3"/>\n'
         section += f'  <rect x="30" y="{cur_y}" width="{coverage_bar_width}" height="20" fill="{coverage_color}" rx="3"/>\n'
         section += f'  <text x="200" y="{cur_y + 14}" text-anchor="middle" class="value" fill="#333">Overall Coverage: {coverage_score:.2f}%</text>\n'
-        cur_y += 45  # bar height (20) + gap before next section heading (25)
+        cur_y += 45
     else:
         cur_y += 20
 
@@ -379,7 +376,6 @@ def _generate_contact_meta_section(
         return row + "  \n"
 
     if config.contact_info and config.meta_info:
-        # phone/date and email/dpo paired, one pair per row
         cur_y += row_height
         section += _left("Contact Phone:", phone_class, phone_symbol)
         section += _right("Policy Date:", date_class, date_symbol)
@@ -396,7 +392,6 @@ def _generate_contact_meta_section(
         section += _left("Contact Email:", email_class, email_symbol)
 
     elif config.meta_info:
-        # no contact fields taking the left slots, so pair date/dpo together
         cur_y += row_height
         section += _left("Policy Date:", date_class, date_symbol)
         section += _right("Data Protection Officer:", dpo_class, dpo_symbol)
@@ -413,7 +408,7 @@ def _generate_contact_meta_section(
         section += f'  <rect x="30" y="{cur_y}" width="340" height="20" fill="#e0e0e0" rx="3"/>\n'
         section += f'  <rect x="30" y="{cur_y}" width="{meta_bar_width}" height="20" fill="{meta_color}" rx="3"/>\n'
         section += f'  <text x="200" y="{cur_y + 14}" text-anchor="middle" class="value" fill="#333">Overall: {meta_score:.2f}%</text>\n'
-        cur_y += 45  # bar height (20) + gap before next section heading (25)
+        cur_y += 45
     else:
         cur_y += 20
 
@@ -453,7 +448,6 @@ def _generate_data_processing_section(
             section += f'  <text x="175" y="{cur_y - 1}" text-anchor="middle" fill="white" style="font-size: 10px; font-weight: bold;">{profiling_symbol}</text>\n'
             section += "  \n"
         if config.automated_decision:
-            # take the left slot if profiling isn't shown to occupy it
             label_x, circle_cx = (210, 360) if config.profiling else (30, 175)
             section += f'  <text x="{label_x}" y="{cur_y}" class="label">Automated Decision:</text>\n'
             section += f'  <circle cx="{circle_cx}" cy="{cur_y - 4}" r="8" class="{automated_class}"/>\n'
@@ -502,7 +496,6 @@ def _generate_data_sharing_section(
 
     cur_y = y_offset + 5
 
-    # Shared Data Types
     if config.total_shared_data_types or config.specific_shared_data_types:
         cur_y += 20
         section += (
@@ -521,7 +514,6 @@ def _generate_data_sharing_section(
                 cur_y += 15
                 section += f'  <text x="30" y="{cur_y}" class="small">{sharing_types[i]}</text>\n'
 
-    # Third Party Companies
     if config.total_third_parties or config.specific_third_parties:
         cur_y += 20
         section += f'  <text x="30" y="{cur_y}" class="label">Third Parties:</text>\n'
@@ -538,7 +530,6 @@ def _generate_data_sharing_section(
                 cur_y += 15
                 section += f'  <text x="30" y="{cur_y}" class="small">, {companies[i]}</text>\n'
 
-    # Third Party Descriptives
     if config.total_third_party_types or config.specific_third_party_types:
         cur_y += 20
         section += (
@@ -565,45 +556,44 @@ def _generate_legal_basis_section(
 ) -> tuple[str, int]:
     """Generate the legal basis section with stacked bar chart. Returns (svg_string, final_y_position)."""
 
-    # Get counts for each basis
     total = 0
     basis_data = []
 
     if legal_basis.consent > 0:
         total += legal_basis.consent
-        basis_data.append(("Consent", legal_basis.consent, "#4CAF50"))  # Green
+        basis_data.append(("Consent", legal_basis.consent, "#4CAF50"))
 
     if legal_basis.contract > 0:
         total += legal_basis.contract
-        basis_data.append(("Contract", legal_basis.contract, "#2196F3"))  # Blue
+        basis_data.append(("Contract", legal_basis.contract, "#2196F3"))
 
     if legal_basis.legitimate_interest > 0:
         total += legal_basis.legitimate_interest
         basis_data.append(
             ("Legitimate Interest", legal_basis.legitimate_interest, "#FF9800")
-        )  # Orange
+        )
 
     if legal_basis.legal_obligation > 0:
         total += legal_basis.legal_obligation
         basis_data.append(
             ("Legal Obligation", legal_basis.legal_obligation, "#9C27B0")
-        )  # Purple
+        )
 
     if legal_basis.vital_interests > 0:
         total += legal_basis.vital_interests
         basis_data.append(
             ("Vital Interests", legal_basis.vital_interests, "#F44336")
-        )  # Red
+        )
 
     if legal_basis.public_interest > 0:
         total += legal_basis.public_interest
         basis_data.append(
             ("Public Interest", legal_basis.public_interest, "#00BCD4")
-        )  # Cyan
+        )
 
     if legal_basis.employment > 0:
         total += legal_basis.employment
-        basis_data.append(("Employment", legal_basis.employment, "#795548"))  # Brown
+        basis_data.append(("Employment", legal_basis.employment, "#795548"))
 
     section = """
   <!-- Legal Basis -->
@@ -615,32 +605,26 @@ def _generate_legal_basis_section(
     section += "  \n"
 
     if total == 0:
-        # No legal basis mentioned
         section += f'  <text x="30" y="{y_offset + 30}" class="label">No legal basis mentioned in policy</text>\n'
         return section, y_offset + 50
 
-    # Draw stacked bar chart
     bar_width = 340
     bar_height = 30
     bar_x = 30
     bar_y = y_offset + 25
 
-    # Calculate widths for each segment
     current_x = bar_x
     for label, count, color in basis_data:
         segment_width = (count / total) * bar_width
 
-        # Draw segment
         section += f'  <rect x="{current_x}" y="{bar_y}" width="{segment_width}" height="{bar_height}" fill="{color}" rx="2"/>\n'
 
-        # Add count label if segment is wide enough
         if segment_width > 30:
             text_x = current_x + segment_width / 2
             section += f'  <text x="{text_x}" y="{bar_y + bar_height / 2 + 4}" text-anchor="middle" fill="white" style="font-size: 10px; font-weight: bold;">{count}</text>\n'
 
         current_x += segment_width
 
-    # Add legend below the bar
     legend_y = bar_y + bar_height + 20
     legend_items_per_row = 2
     legend_item_width = 170
@@ -653,13 +637,10 @@ def _generate_legal_basis_section(
         legend_x = 30 + (col * legend_item_width)
         legend_item_y = legend_y + (row * legend_row_height)
 
-        # Draw colored square
         section += f'  <rect x="{legend_x}" y="{legend_item_y - 8}" width="10" height="10" fill="{color}" rx="1"/>\n'
 
-        # Draw label
         section += f'  <text x="{legend_x + 15}" y="{legend_item_y}" class="small">{label}: {count}</text>\n'
 
-    # Calculate total height
     total_rows = (len(basis_data) + legend_items_per_row - 1) // legend_items_per_row
     new_y_offset = legend_y + (total_rows * legend_row_height)
 
@@ -688,17 +669,14 @@ def _generate_footer(
 
 
 def display_types(types: list[str], max_len: int) -> list[str]:
-    # sort by length (longest first - First Fit Decreasing)
     data_set = sorted(types, key=len, reverse=True)
 
-    bins = []  # Each bin is a list of types
-    bin_lengths = []  # Track current length of each bin
+    bins = []
+    bin_lengths = []
 
     for data in data_set:
-        # Try to find an existing bin that can fit this type
         placed = False
         for i, bin_group in enumerate(bins):
-            # Calculate length if we add to this bin (account for ", " separator)
             additional_length = len(data) + (2 if bin_group else 0)
 
             if bin_lengths[i] + additional_length <= max_len:
@@ -707,12 +685,10 @@ def display_types(types: list[str], max_len: int) -> list[str]:
                 placed = True
                 break
 
-        # If it doesn't fit in any existing bin, create a new one
         if not placed:
             bins.append([data])
             bin_lengths.append(len(data))
 
-    # Convert bins to comma-separated strings
     return [", ".join(bin_group) for bin_group in bins]
 
 
@@ -725,10 +701,8 @@ def generate_svg_label(
 ) -> str:
     """Generate the complete SVG label from score and summary data."""
 
-    # User rights
     rights_count, rights_total = _count_user_rights(summary.user_rights)
 
-    # Get high-level categories from level 2
     level_2_categories = summary.data_type.data_types_level.get(2, [])
     categories_display_ = display_types(level_2_categories, 65)
     if len(categories_display_) == 0:
@@ -738,10 +712,8 @@ def generate_svg_label(
         last_item = categories_display[-1].split(", ")[-1]
         categories_display[-1] = categories_display[-1].replace(last_item, "and more")
 
-    # Generate all sections first to calculate total height
     svg_parts = []
 
-    # Transparency
     y_pos = 70
     if (
         config.grade_data_specificity
@@ -754,12 +726,10 @@ def generate_svg_label(
         )
         svg_parts.append(transparency_svg)
 
-    # Purposes
     if config.collection_purposes:
         purposes_svg, y_pos = _generate_purposes_section(summary.purpose, y_pos)
         svg_parts.append(purposes_svg)
 
-    # Coverage
     if (
         config.coverage_security_measures
         or config.coverage_user_rights
@@ -779,7 +749,6 @@ def generate_svg_label(
         )
         svg_parts.append(coverage_svg)
 
-    # Contact & Meta
     if config.contact_info or config.meta_info or config.meta_overall:
         contact_svg, y_pos = _generate_contact_meta_section(
             y_pos,
@@ -794,7 +763,6 @@ def generate_svg_label(
         )
         svg_parts.append(contact_svg)
 
-    # Data Processing
     if (
         config.profiling
         or config.automated_decision
@@ -811,7 +779,6 @@ def generate_svg_label(
         )
         svg_parts.append(processing_svg)
 
-    # Third Party Descriptive
     descriptives_ = display_types(summary.third_party.descriptives, 65)
     if len(descriptives_) == 0:
         descriptives_ = ["None mentioned"]
@@ -820,7 +787,6 @@ def generate_svg_label(
         last_item = descriptives[-1].split(", ")[-1]
         descriptives[-1] = descriptives[-1].replace(last_item, "and more")
 
-    # Data Sharing Types
     sharing_types_ = display_types(summary.sharing.sharing_types, 65)
     if len(sharing_types_) == 0:
         sharing_types_ = ["None mentioned"]
@@ -829,7 +795,6 @@ def generate_svg_label(
         last_item = sharing_types[-1].split(", ")[-1]
         sharing_types[-1] = sharing_types[-1].replace(last_item, "and more")
 
-    # Companies
     companies_ = display_types(summary.third_party.companies, 65)
     if len(companies_) == 0:
         companies_ = ["None mentioned"]
@@ -858,12 +823,10 @@ def generate_svg_label(
         )
         svg_parts.append(sharing_svg)
 
-    # Legal Basis
     if config.legal_basis:
         legal_svg, y_pos = _generate_legal_basis_section(y_pos, summary.legal_basis)
         svg_parts.append(legal_svg)
 
-    # Footer
     footer_svg, y_pos = _generate_footer(
         y_pos,
         "unknown" if summary.policy.date is None else summary.policy.date,
@@ -872,10 +835,8 @@ def generate_svg_label(
     )
     svg_parts.append(footer_svg)
 
-    # Calculate total height from final y position (add space for footer)
     total_height = y_pos
 
-    # Insert header at the beginning
     svg_content = _generate_svg_header(total_height) + "".join(svg_parts)
 
     return svg_content

@@ -70,7 +70,6 @@ def test_dst_structure_preserved():
 
 
 def test_tracking_attributes_merged():
-    # Both entries mention Tracking/Conversion — attributes should be combined
     result = merge_entries(dst, src)
     processing = next(tpc for tpc in result.topics if tpc.topic == "Processing")
     tracking = next(
@@ -80,7 +79,6 @@ def test_tracking_attributes_merged():
 
 
 def test_new_topic_added():
-    # ThirdParty and Purpose only exist in src — should appear in result
     result = merge_entries(dst, src)
     topic_names = {tpc.topic for tpc in result.topics}
     assert "ThirdParty" in topic_names
@@ -112,7 +110,6 @@ def test_skip_third_party_topic():
 
 
 def test_skip_specific_tracking_attribute():
-    # Skip WebBeacons content from being merged in
     result = merge_entries(
         dst,
         src,
@@ -122,5 +119,4 @@ def test_skip_specific_tracking_attribute():
     tracking = next(
         cnt for cnt in processing.contents if cnt.content == "Tracking/Conversion"
     )
-    # Only dst's original Cookies attribute should remain
     assert set(tracking.attributes) == {"Cookies"}

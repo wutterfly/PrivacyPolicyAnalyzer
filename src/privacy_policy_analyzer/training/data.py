@@ -1,8 +1,4 @@
-"""Label schema, training tasks and conversion of annotated entries to arrays.
-
-Light on purpose (numpy only): everything torch / datasets related lives in
-``trainer.py``.
-"""
+"""Label schema, training tasks and conversion of annotated entries to arrays."""
 
 from __future__ import annotations
 
@@ -28,7 +24,6 @@ class LabelSchema:
     topics: list[str]
     topicContents: dict[str, list[str]]
     contentAttributes: dict[str, list[str]]
-    # second scope layer: scope -> allowed specific values (empty for schemas without it)
     scopeSpecifics: dict[str, list[str]] = field(default_factory=dict)
 
     @staticmethod
@@ -70,7 +65,7 @@ class Task:
     model of one topic."""
 
     level: Level
-    topic: str | None = None  # only for level == "content"
+    topic: str | None = None
 
     def __post_init__(self) -> None:
         if self.level not in ("scope", "topic", "content"):
@@ -131,8 +126,8 @@ class Samples:
     """Multi-hot encoded sentences of one partition for one task."""
 
     texts: list[str]
-    labels: np.ndarray  # (n, n_labels) float32 multi-hot
-    synthetic: np.ndarray  # (n,) bool
+    labels: np.ndarray
+    synthetic: np.ndarray
 
     def __len__(self) -> int:
         return len(self.texts)
@@ -148,10 +143,7 @@ class Samples:
 
 
 def extract_samples(items: Sequence[Item], task: Task, label2id: dict[str, int]) -> Samples:
-    """Turns annotated sentences into multi-hot rows for ``task``.
-
-    Content tasks only use sentences annotated with the task's topic.
-    """
+    """Turns annotated sentences into multi-hot rows for ``task``."""
 
     def flag(names: list[str], where: str) -> np.ndarray:
         row = np.zeros(len(label2id), dtype=np.float32)
@@ -194,19 +186,7 @@ def oversample_indices(
     skip: Sequence[int] = (),
     max_copies: int | None = None,
 ) -> np.ndarray:
-    """Row indices for a training set where rare labels are repeated.
-
-    The target is ``ratio * (count of the most frequent label)``, where labels in
-    ``skip`` (the fallback label) neither set the target nor get copies. Labels
-    are topped up from the rarest one upwards. A copied row counts for every label
-    it carries, so labels that co-occur with rare ones need fewer copies of their
-    own, and none is pushed far past the target. Each label's positives are copied
-    round robin, rows with the fewest labels first, so frequent labels get as few
-    extra positives as possible. A row gets at most ``max_copies`` extra copies
-    (``None``: no limit), so a label with very few examples may stay below the
-    target instead of being repeated dozens of times. The result starts with all
-    original rows, and is deterministic.
-    """
+    """Row indices for a training set where rare labels are repeated."""
 
     n = len(labels)
     if n == 0:

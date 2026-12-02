@@ -25,10 +25,6 @@ from privacy_policy_analyzer.shared.annotation import (
     TopicAnnotation,
 )
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
 
 def make_entry(
     text: str = "text",
@@ -51,11 +47,6 @@ def make_topic(topic: str, *contents: tuple[str, list[str]]) -> TopicAnnotation:
         topic=topic,
         contents=[ContentAnnotation(c, list(attrs)) for c, attrs in contents],
     )
-
-
-# ---------------------------------------------------------------------------
-# filter_src
-# ---------------------------------------------------------------------------
 
 
 class TestFilterSrc:
@@ -134,11 +125,6 @@ class TestFilterSrc:
         assert len(result.topics) == 2
 
 
-# ---------------------------------------------------------------------------
-# propagate_headers
-# ---------------------------------------------------------------------------
-
-
 class TestPropagateHeaders:
     def test_h1_scope_propagates_to_following_text(self):
         header = make_entry(scopes=["Website"], structure=Header(level=1))
@@ -161,8 +147,6 @@ class TestPropagateHeaders:
         h1b = make_entry(scopes=["App"], structure=Header(level=1))
         body = make_entry(scopes=[], structure=Text(1))
         propagate_headers([h1a, h1b, body], skips=[])
-        # body follows h1b, so only App should come from header propagation
-        # (body starts with no scopes so it gets App from h1b)
         assert "App" in body.scopes
 
     def test_h2_does_not_propagate_upward_past_h1_reset(self):
@@ -171,7 +155,6 @@ class TestPropagateHeaders:
         h2 = make_entry(scopes=["App"], structure=Header(level=2))
         body2 = make_entry(scopes=[], structure=Text(2))
         propagate_headers([h1, body1, h2, body2], skips=[])
-        # body1 gets Website from h1; body2 gets both Website (h1) and App (h2)
         assert "Website" in body1.scopes
         assert "App" in body2.scopes
 
@@ -194,18 +177,15 @@ class TestPropagateHeaders:
         text_entry = make_entry(scopes=["Website"], structure=Text(0))
         body = make_entry(scopes=[], structure=Text(1))
         propagate_headers([text_entry, body], skips=[])
-        # text_entry is not a header — should not propagate
         assert body.scopes == []
 
     def test_lower_level_header_resets_on_higher_level(self):
         h1 = make_entry(scopes=["Website"], structure=Header(level=1))
         h2 = make_entry(scopes=["App"], structure=Header(level=2))
         body = make_entry(scopes=[], structure=Text(1))
-        # A new h1 after h2 should clear the h1 tracking; here we check h2 still works
         propagate_headers([h1, h2, body], skips=[])
         assert "App" in body.scopes
 
-    # --- stats ---
 
     def test_returns_dict_with_scopes_and_topics_keys(self):
         result = propagate_headers([], skips=[])
@@ -221,7 +201,6 @@ class TestPropagateHeaders:
         assert stats["scopes"]["total"] == 2
 
     def test_scope_stats_only_count_new_scopes(self):
-        # body already has Website — propagating Website again should not count it
         h1 = make_entry(scopes=["Website"], structure=Header(level=1))
         body = make_entry(scopes=["Website"], structure=Text(1))
         stats = propagate_headers([h1, body], skips=[])
@@ -258,7 +237,6 @@ class TestPropagateHeaders:
         assert stats["topics"]["total"] == 2
 
     def test_topic_stats_only_count_new_topics(self):
-        # body already has Processing — propagating it again should not count
         h1 = make_entry(
             topics=[make_topic("Processing", ("General", []))],
             structure=Header(level=1),
@@ -297,7 +275,6 @@ class TestPropagateHeaders:
         assert stats["topics"].get("Retention") == 1
         assert stats["topics"]["total"] == 2
 
-    # --- header nesting ---
 
     def test_nested_headers_all_propagate_when_a_level_is_skipped(self):
         h1 = make_entry(scopes=["Website"], structure=Header(level=1))
@@ -331,10 +308,8 @@ class TestPropagateHeaders:
         h7 = make_entry(scopes=["App"], structure=Header(level=7))
         body = make_entry(scopes=[], structure=Text(1))
         propagate_headers([h1, h7, body], skips=[])
-        # h7 is neither a source nor does it end h1's section
         assert body.scopes == ["Website"]
 
-    # --- merge details ---
 
     def test_other_dropped_when_header_adds_a_real_label(self):
         header = make_entry(scopes=["Website"], structure=Header(level=1))
@@ -364,14 +339,11 @@ class TestPropagateHeaders:
         body2 = make_entry(structure=Text(2))
         propagate_headers([header, body1, body2], skips=[])
 
-        # later stages (attribute extraction) extend these lists in place
         body1.topics[0].contents[0].attributes.append("y")
         assert header.topics[0].contents[0].attributes == ["x"]
         assert body2.topics[0].contents[0].attributes == ["x"]
 
     def test_entry_lists_are_updated_in_place(self):
-        # scopes/topics are shared with the underlying RawEntry in the
-        # pipeline, so they must be mutated, not rebound
         header = make_entry(
             scopes=["Website"],
             topics=[make_topic("Processing", ("General", []))],
@@ -382,11 +354,6 @@ class TestPropagateHeaders:
         propagate_headers([header, body], skips=[])
         assert body.scopes is scopes and scopes == ["Website"]
         assert body.topics is topics and len(topics) == 1
-
-
-# ---------------------------------------------------------------------------
-# propagate_headers - gated by the receiving entry's own scores
-# ---------------------------------------------------------------------------
 
 
 def make_scores(
@@ -433,7 +400,6 @@ class TestGatedPropagation:
         )
         assert body.scopes == ["App"]
         assert stats["blocked"]["scopes"] == {"Website": 1, "total": 1}
-        # a blocked label is not counted as added
         assert stats["scopes"]["total"] == 0
 
     def test_score_equal_to_floor_passes(self):
@@ -496,7 +462,7 @@ class TestGatedPropagation:
                 structure=Header(level=1),
             )
             body = make_entry(
-                topics=[make_topic("Sharing")],  # has the topic natively
+                topics=[make_topic("Sharing")],
                 structure=Text(1),
                 scores=make_scores(
                     contents={"Sharing": {"DataType": score, "Country": 0.0}}
@@ -557,7 +523,7 @@ class TestGatedPropagation:
             ),
         )
         propagate_headers([header, body], skips=[], gate=gate)
-        assert body.scopes == ["Website"]  # Device: 0.5 < its floor of 0.8
+        assert body.scopes == ["Website"]
         by_topic = {t.topic: [c.content for c in t.contents] for t in body.topics}
         assert by_topic == {"Sharing": [], "Retention": ["Country"]}
 
@@ -598,7 +564,6 @@ class TestGatedPropagation:
         assert stats["blocked"]["scopes"] == {"App": 1, "total": 1}
 
     def test_second_pass_adds_contents_once_the_topic_was_inherited(self):
-        # first pass: the header only has the topic (contents are classified later)
         header = make_entry(topics=[make_topic("Sharing")], structure=Header(level=1))
         scores = make_scores(topics={"Sharing": 0.4})
         body = make_entry(structure=Text(1), scores=scores)
@@ -606,8 +571,6 @@ class TestGatedPropagation:
         propagate_headers([header, body], skips=[], gate=gate)
         assert [t.topic for t in body.topics] == ["Sharing"]
 
-        # content classification: header and body get their contents, the body
-        # scores the header's content just below its floor
         header.topics[0].contents.append(ContentAnnotation("DataType", []))
         scores.contents["Sharing"] = {"DataType": 0.2}
         propagate_headers([header, body], skips=[], gate=gate)
@@ -659,8 +622,6 @@ class TestPropagationLimits:
         assert stats["scopes"] == {"Device": 1, "total": 1}
 
     def test_unspecified_entry_inherits_the_scopes_of_all_active_headers(self):
-        # the decision is made on the entry's own Scope, so the h1 Scope
-        # filled in first does not keep the h2 Scope out
         h1 = make_entry(scopes=["Device"], structure=Header(level=1))
         h2 = make_entry(scopes=["App"], structure=Header(level=2))
         body = make_entry(scopes=["Unspecified"], structure=Text(2))
@@ -679,7 +640,6 @@ class TestPropagationLimits:
         assert stats["scopes"] == {"App": 1, "total": 1}
 
     def test_nearest_scope_falls_back_to_a_header_further_up(self):
-        # after the App subsection closes, the h1 Scope applies again
         h1 = make_entry(scopes=["Device"], structure=Header(level=1))
         h2 = make_entry(scopes=["App"], structure=Header(level=2))
         h2b = make_entry(scopes=["Unspecified"], structure=Header(level=2))
@@ -713,7 +673,6 @@ class TestPropagationLimits:
         assert stats["scopes"] == {"App": 1, "total": 1}
 
     def test_own_scope_does_not_look_further_up(self):
-        # the heading of the own section has no Scope, so the h1 Scope is not used
         h1 = make_entry(scopes=["Website"], structure=Header(level=1))
         h2 = make_entry(scopes=["Unspecified"], structure=Header(level=2))
         body = make_entry(scopes=["Unspecified"], structure=Text(2))
@@ -776,11 +735,6 @@ class TestPropagationLimits:
         )
         assert body.scopes == ["Device"]
         assert body.topics == []
-
-
-# ---------------------------------------------------------------------------
-# scores on entries
-# ---------------------------------------------------------------------------
 
 
 class TestMergeScores:
@@ -866,13 +820,8 @@ class TestMergeScores:
         assert data["scores"] is None
         assert StructuredEntry.from_dict(data).scores is None
 
-        del data["scores"]  # results saved before scores were output
+        del data["scores"]
         assert StructuredEntry.from_dict(data).scores is None
-
-
-# ---------------------------------------------------------------------------
-# combine_table_rows
-# ---------------------------------------------------------------------------
 
 
 class TestCombineTableRows:
@@ -969,7 +918,6 @@ class TestCombineTableRows:
         assert "Retention" in topic_names
 
     def test_trailing_table_row_flushed(self):
-        # Table row at end of list (no non-table entry to flush the buffer)
         entries = [
             self._cell("A", table_id=1, row_id=1),
             self._cell("B", table_id=1, row_id=1),
@@ -982,11 +930,6 @@ class TestCombineTableRows:
         result = combine_table_rows(entries)
         assert len(result) == 1
         assert result[0].text == "Only"
-
-
-# ---------------------------------------------------------------------------
-# smooth_scope
-# ---------------------------------------------------------------------------
 
 
 class TestSmoothScope:
@@ -1067,7 +1010,6 @@ class TestSmoothScope:
             make_entry(scopes=["Unspecified"]),
         ]
         smooth_scope(entries)
-        # Only the middle entry (index 1) is in the smoothing window
         assert entries[0].scopes == ["Unspecified"]
         assert entries[2].scopes == ["Unspecified"]
 

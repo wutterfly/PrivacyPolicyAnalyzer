@@ -1,37 +1,4 @@
-"""Train / eval / test splitting of the annotated corpus.
-
-The corpus has three kinds of files:
-
-* **Policies**: real, annotated privacy policies. Sentences of one policy share
-  wording and boilerplate, so with ``by="policy"`` (the default) a policy is kept
-  whole in exactly one partition. That keeps near-duplicates from leaking from
-  train into eval/test.
-* **Synthetic files** (file name contains ``synthesized``): generated sentences
-  that do not belong to any policy. They are always split sentence by sentence.
-* **Individual files** (file name contains ``individual``): real sentences
-  collected one by one from policies that are not in the corpus otherwise. Like
-  synthetic sentences they are split sentence by sentence, but they count as
-  real (not synthetic) in the reported metrics.
-
-``by="sentence"`` switches to a plain random split of every sentence, real or
-synthetic, ignoring which policy it came from (the old behaviour; the test
-numbers it gives are optimistic because of the leakage).
-
-With ``stratify=True`` (the default) the sentences that are split one by one
-are not shuffled at random but distributed label by label (iterative
-stratification, rarest label first), taking into account what the whole
-policies already put into each partition. Every label then ends up in train,
-eval and test in roughly the split ratios, and a label with at least 3 such
-positives in total is guaranteed to be in every partition (2: train and test,
-1: train).
-
-The split is computed once for the whole corpus, so every model and every task
-(scope, topic, content) sees the same train/eval/test sentences, and it can be
-frozen to a JSON manifest so later runs reproduce it exactly. The manifest stays
-usable when the data files change only in what training does not read (e.g.
-attributes or scope specifics): see ``label_fingerprint``. This module has no
-torch / datasets dependency.
-"""
+"""Train / eval / test splitting of the annotated corpus."""
 
 from __future__ import annotations
 
@@ -60,7 +27,7 @@ SplitBy = Literal["policy", "sentence"]
 Kind = Literal["policy", "synthetic", "individual"]
 Ratios = tuple[float, float, float]
 DEFAULT_RATIOS: Ratios = (0.7, 0.15, 0.15)
-LabelKey = tuple[str, ...]  # ("scope", s) / ("topic", t) / ("content", t, c)
+LabelKey = tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -68,13 +35,13 @@ class Item:
     """One annotated sentence together with where it came from."""
 
     entry: RawEntry
-    source: str  # file stem, e.g. "17__Wyze Cam v3"
+    source: str
     synthetic: bool
 
 
 @dataclass(frozen=True)
 class Document:
-    name: str  # file stem
+    name: str
     entries: list[RawEntry]
     kind: Kind
 
@@ -93,8 +60,8 @@ class Document:
 
 @dataclass(frozen=True)
 class Corpus:
-    documents: list[Document]  # sorted by name
-    fingerprint: str  # sha256 over the data files (names + bytes)
+    documents: list[Document]
+    fingerprint: str
 
     @property
     def policies(self) -> list[Document]:
@@ -148,7 +115,6 @@ def _fingerprint(folder: Path) -> str:
     for path in sorted(folder.glob("*.json"), key=lambda p: p.name):
         digest.update(path.name.encode("utf-8"))
         digest.update(b"\0")
-        # normalise line endings so a git checkout on Windows hashes the same
         digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
         digest.update(b"\0")
     return digest.hexdigest()
@@ -185,18 +151,14 @@ def load_corpus(
 
 
 def _partition_sizes(n: int, ratios: Ratios) -> tuple[int, int, int]:
-    """Splits ``n`` units into (train, eval, test) counts by largest remainder.
-
-    Every partition with a positive ratio gets at least one unit (if ``n`` is
-    large enough); the train partition absorbs the rest.
-    """
+    """Splits ``n`` units into (train, eval, test) counts by largest remainder."""
 
     quotas = [n * r for r in ratios]
     counts = [int(q) for q in quotas]
     order = sorted(range(3), key=lambda i: (-(quotas[i] - counts[i]), i))
     for i in order[: n - sum(counts)]:
         counts[i] += 1
-    for i in (1, 2):  # eval, test must not be empty
+    for i in (1, 2):
         if ratios[i] > 0 and counts[i] == 0 and counts[0] > 1:
             counts[i] += 1
             counts[0] -= 1
@@ -218,10 +180,10 @@ class DataSplit:
     ratios: Ratios
     by: SplitBy
     fingerprint: str
-    policies: dict[str, list[str]]  # partition -> policies assigned whole (empty if by="sentence")
-    sentences: dict[str, dict[str, list[int]]]  # partition -> file -> line numbers assigned one by one
-    stratify: bool = False  # sentences were distributed label by label, not at random
-    label_fingerprint: str | None = None  # Corpus.label_fingerprint; None in older manifests
+    policies: dict[str, list[str]]
+    sentences: dict[str, dict[str, list[int]]]
+    stratify: bool = False
+    label_fingerprint: str | None = None
     _items: dict[str, list[Item]] = field(default_factory=dict, repr=False)
 
     def items(self, partition: str) -> list[Item]:
@@ -238,7 +200,7 @@ class DataSplit:
     def hash(self) -> str:
         """Identifies the exact assignment (not the data behind it)."""
         d = self.to_dict()
-        d.pop("label_fingerprint", None)  # left out, so hashes of older manifests stay the same
+        d.pop("label_fingerprint", None)
         return hashlib.sha256(json.dumps(d, sort_keys=True).encode("utf-8")).hexdigest()[:16]
 
     def summary(self) -> str:
@@ -251,7 +213,6 @@ class DataSplit:
         how = "stratified" if self.stratify else "random"
         return f"by {self.by}, {how}; " + "; ".join(parts)
 
-    # -- persistence ---------------------------------------------------------
 
     def to_dict(self) -> dict:
         d = {
@@ -263,8 +224,6 @@ class DataSplit:
             "policies": self.policies,
             "sentences": self.sentences,
         }
-        # only written when set, so manifests (and hashes) of random splits stay
-        # exactly as they were before stratification existed
         if self.stratify:
             d["stratify"] = True
         if self.label_fingerprint is not None:
@@ -278,13 +237,7 @@ class DataSplit:
 
     @staticmethod
     def load(path: Path, corpus: Corpus) -> DataSplit:
-        """Rebuilds a frozen split against ``corpus``.
-
-        Fails if the data files changed since the split was written, since the
-        recorded assignment would then no longer describe the same sentences,
-        unless the manifest has a ``label_fingerprint`` and that still matches:
-        then only fields training does not read changed (e.g. attributes).
-        """
+        """Rebuilds a frozen split against ``corpus``."""
 
         with Path(path).open("r", encoding="utf-8") as f:
             raw = json.load(f)
@@ -328,7 +281,7 @@ def _materialize(
         raise ValueError(f"Unknown split mode: {by!r}")
     by_name = {d.name: d for d in corpus.documents}
     items: dict[str, list[Item]] = {p: [] for p in PARTITIONS}
-    seen: dict[str, int] = {}  # document -> number of sentences placed
+    seen: dict[str, int] = {}
 
     for p in PARTITIONS:
         for name in policies[p]:
@@ -399,11 +352,6 @@ def _stratified_split(
 ) -> dict[str, list[Item]]:
     """Distributes ``pool`` label by label (iterative stratification, Sechidis
     et al. 2011), counting the sentences in ``assigned`` (whole policies) too.
-
-    The label with the fewest unplaced sentences goes first; each of its
-    sentences goes to the partition that is furthest below its floor (see
-    ``_label_floors``), otherwise to the one furthest below its share of that
-    label, ties broken by the free room in the partition, then at random.
     """
 
     if not pool:
@@ -416,7 +364,7 @@ def _stratified_split(
     share = {p: {k: n * ratios[i] for k, n in total.items()} for i, p in enumerate(PARTITIONS)}
     floors = {k: _label_floors(n, ratios, min_per_label) for k, n in total.items()}
     room = dict(zip(PARTITIONS, map(float, _partition_sizes(len(pool), ratios))))
-    floor_order = {"train": 2, "test": 1, "eval": 0}  # who gets a missing floor first
+    floor_order = {"train": 2, "test": 1, "eval": 0}
 
     remaining = Counter(k for ks in labels for k in ks)
     order = list(range(len(pool)))
@@ -433,7 +381,7 @@ def _stratified_split(
 
     def choose(key: LabelKey | None) -> str:
         active = [p for i, p in enumerate(PARTITIONS) if ratios[i] > 0]
-        if key is None:  # sentence without any label
+        if key is None:
             return max(active, key=lambda p: (room[p], rng.random()))
         missing = {p: floors[key][p] - have[p][key] for p in active}
         needy = [p for p in active if missing[p] > 0]
@@ -461,17 +409,7 @@ def make_split(
     stratify: bool = True,
     min_per_label: int = 1,
 ) -> DataSplit:
-    """Splits the corpus deterministically from ``seed``.
-
-    ``by="policy"``: real policies are shuffled and assigned whole; synthetic and
-    individual sentences are pooled and split sentence by sentence.
-    ``by="sentence"``: every sentence of every file is split individually.
-    Both use the same ratios. ``stratify`` distributes the sentences that are
-    split one by one label by label instead of at random (the policies are
-    assigned the same way either way); ``min_per_label`` is the least number of
-    positives per label and partition that stratification aims for (see
-    ``_label_floors``).
-    """
+    """Splits the corpus deterministically from ``seed``."""
 
     ratios = tuple(ratios)  # type: ignore[assignment]
     _validate_ratios(ratios)  # type: ignore[arg-type]
@@ -482,7 +420,7 @@ def make_split(
     policies: dict[str, list[str]] = {p: [] for p in PARTITIONS}
     whole: dict[str, list[Item]] = {p: [] for p in PARTITIONS}
     if by == "policy":
-        names = [d.name for d in corpus.policies]  # already sorted
+        names = [d.name for d in corpus.policies]
         chunks = _split_pool(names, ratios, rng)  # type: ignore[arg-type]
         policies = {p: sorted(chunks[p]) for p in PARTITIONS}
         by_name = {d.name: d for d in corpus.documents}
@@ -517,12 +455,7 @@ def prepare_split(
     by: SplitBy = "policy",
     stratify: bool = True,
 ) -> DataSplit:
-    """Returns the frozen split from ``manifest``, creating it on first use.
-
-    A manifest that was written with a different seed, ratios, split mode or
-    stratification is an error (rather than silently reused), unless ``resplit``
-    is set. Manifests from before stratification existed count as not stratified.
-    """
+    """Returns the frozen split from ``manifest``, creating it on first use."""
 
     ratios = tuple(ratios)  # type: ignore[assignment]
     if manifest is not None and Path(manifest).exists() and not resplit:

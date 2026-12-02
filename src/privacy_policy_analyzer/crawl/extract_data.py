@@ -23,10 +23,7 @@ HEADER_TAGS = ["h1", "h2", "h3", "h4", "h5", "h6"]
 STYLE_TAGS = ["b", "strong", "u", "i", "em", "span", "mark"]
 DESTRUCTIBLE_TAGS = ["a", "link", "br"] + STYLE_TAGS
 
-# Literal escape sequences ("\r\n" as text) of a JSON string that leaked into the document.
 _ESCAPE_SEQUENCES = re.compile(r"\\[rnt]")
-# The end of a leaked JSON attribute value, followed by the remaining attributes of its tag,
-# e.g. '"}}" id="richtext-95c29b2f0c" class="cmp-text">'.
 _ATTRIBUTE_TAIL = re.compile(r'["}\]]+(\s+[\w:.-]+(="[^"]*")?)*\s*>')
 
 
@@ -43,9 +40,6 @@ def _is_markup_leftover(text: str) -> bool:
     return not rest or _ATTRIBUTE_TAIL.fullmatch(rest) is not None
 
 
-# ---- Intermediate Types ---- #
-
-
 @dataclass
 class TagItem:
     data: Tag
@@ -56,17 +50,12 @@ class DataItem:
     data: dict | Any
 
 
-# ---- Table Parsing ---- #
-
-
 def _parse_table(table_element: Tag) -> Table | None:
     if not isinstance(table_element, Tag) or table_element.name != "table":
         raise ValueError("Input must be a BeautifulSoup table Tag")
 
-    # Parse all rows
     raw_rows: list[TableRow] = []
 
-    # Process thead if present
     thead = table_element.find("thead")
     if thead:
         for tr in thead.find_all("tr", recursive=False):
@@ -74,42 +63,35 @@ def _parse_table(table_element: Tag) -> Table | None:
             if row:
                 raw_rows.append(row)
 
-    # Process tbody if present, otherwise get tr directly from table
     tbody = table_element.find("tbody")
     row_container = tbody if tbody else table_element
 
     for tr in row_container.find_all("tr", recursive=False):
-        # Skip rows already processed in thead
         if thead and tr.find_parent("thead"):
             continue
         row = _parse_row(tr, is_header_section=False)
         if row:
             raw_rows.append(row)
 
-    # Filter empty rows
     non_empty_rows = [row for row in raw_rows if not _is_row_empty(row)]
 
     if not non_empty_rows:
         return None
 
-    # Determine max column count
     max_cols = max(len(row.cells) for row in non_empty_rows)
 
-    # Identify empty columns
     empty_columns = _find_empty_columns(non_empty_rows, max_cols)
 
-    # Filter out empty columns from all rows
     filtered_rows: list[TableRow] = []
     for row in non_empty_rows:
         filtered_cells = [
             cell for i, cell in enumerate(row.cells) if i not in empty_columns
         ]
-        if filtered_cells:  # Only add if row still has cells
+        if filtered_cells:
             filtered_rows.append(
                 TableRow(cells=filtered_cells, is_header_row=row.is_header_row)
             )
 
-    # Extract headers
     headers = None
     if filtered_rows and filtered_rows[0].is_header_row:
         headers = [cell.content for cell in filtered_rows[0].cells]
@@ -165,9 +147,6 @@ def _find_empty_columns(rows: list[TableRow], max_cols: int) -> set:
     return empty_cols
 
 
-# ---- Structured Output Types ---- #
-
-
 def _get_content_item(element: Tag, text: str) -> DataItem:
     """
     Given a BeautifulSoup element and its text content, return a DataItem representing the structured data.
@@ -214,7 +193,6 @@ def _get_contents(element: Tag) -> list[TagItem | DataItem]:
         and not (isinstance(child, NavigableString) and _is_markup_leftover(child))
     ]
 
-    # Special handling for tables
     if element.name == "table":
         table_data = _parse_table(element)
         if table_data:
@@ -224,9 +202,7 @@ def _get_contents(element: Tag) -> list[TagItem | DataItem]:
     if element.name in ["ul", "ol"]:
         cnt.append(DataItem(data=ListOutput(text=None, list_id=-1)))
 
-    # ---
 
-    # if all child elements are strong, this may indicate a heading
     if all(isinstance(item, Tag) and item.name in ["strong"] for item in children):
         combined_text = ""
         for item in children:
@@ -239,9 +215,7 @@ def _get_contents(element: Tag) -> list[TagItem | DataItem]:
             cnt.append(DataItem(data=HeaderOutput(level=level, text=combined_text)))
         return cnt
 
-    # ---
 
-    # check if all child elements are destructible or are strings
     if all(
         (isinstance(item, Tag) and item.name in DESTRUCTIBLE_TAGS)
         or isinstance(item, NavigableString)
@@ -259,9 +233,6 @@ def _get_contents(element: Tag) -> list[TagItem | DataItem]:
             cnt.append(_get_content_item(element, combined_text))
         return cnt
 
-    # ---
-
-    # Combine initial destructible tags and strings
 
     count = 0
     combined_text = ""
@@ -289,11 +260,9 @@ def _get_contents(element: Tag) -> list[TagItem | DataItem]:
 
     if gap:
         for item in remaining_children:
-            # Process tags
             if isinstance(item, Tag):
                 cnt.append(TagItem(data=item))
 
-            # Process actual content
             elif isinstance(item, NavigableString):
                 if item.strip() == "":
                     continue
@@ -304,15 +273,11 @@ def _get_contents(element: Tag) -> list[TagItem | DataItem]:
                 assert False, f"Unknown content type: {type(item)}"
 
         return cnt
-    # ---
 
-    # Process each child element
     for item in children:
-        # Process tags
         if isinstance(item, Tag):
             cnt.append(TagItem(data=item))
 
-        # Process actual content
         elif isinstance(item, NavigableString):
             if item.strip() == "":
                 continue
@@ -323,9 +288,6 @@ def _get_contents(element: Tag) -> list[TagItem | DataItem]:
             assert False, f"Unknown content type: {type(item)}"
 
     return cnt
-
-
-#  ---- ID Assignment ---- #
 
 
 @dataclass
@@ -372,7 +334,6 @@ def _set_ids(
             ids.list_entry_id = 0
         elif isinstance(entry, ListItemOutput):
             if updated_output and isinstance(updated_output[-1], ListOutput):
-                # Associate with the last list
                 updated_output.append(
                     ListItemOutput(
                         text=entry.text,
@@ -382,7 +343,6 @@ def _set_ids(
                 )
                 ids.list_entry_id += 1
             elif updated_output and isinstance(updated_output[-1], ListItemOutput):
-                # Continue with the current list
                 updated_output.append(
                     ListItemOutput(
                         text=entry.text,
@@ -424,9 +384,6 @@ def _set_ids(
     return updated_output
 
 
-# ---- Main Extraction Function ---- #
-
-
 def extract_structured_content(
     content: Tag,
 ) -> list[
@@ -445,7 +402,6 @@ def extract_structured_content(
     queue: list[TagItem | DataItem] = []
     current_queue: list[TagItem | DataItem] = []
 
-    # Initialize the current queue with contents of root elements
     current_queue = _get_contents(content)
 
     while not finished:

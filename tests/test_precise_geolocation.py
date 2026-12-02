@@ -1,9 +1,4 @@
-"""PreciseGeolocation: its place in the data hierarchy and the data-type patterns that extract it.
-
-Precise geolocation is sensitive personal information under the CCPA/CPRA and sensitive data under most other US
-state laws, so it sits under SensitiveData. Approximate, general or IP-based location stays LocationData.
-The English examples are sentences from privacy policies of the corpus.
-"""
+"""PreciseGeolocation: its place in the data hierarchy and the data-type patterns that extract it."""
 
 import json
 from pathlib import Path
@@ -86,7 +81,6 @@ def test_english_patterns_leave_coarse_location_alone():
 
 
 def test_precise_geolocation_or_location_data_not_both():
-    # PreciseGeolocation replaces LocationData: a sentence gets one of the two, never both
     for cfg, sentences in ((EN_PATTERN_CONFIG, EN_PRECISE), (DE_PATTERN_CONFIG, DE_PRECISE)):
         both = [s for s in sentences if {"PreciseGeolocation", "LocationData"} <= set(cfg.data_type.match(s))]
         assert not both, both

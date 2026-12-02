@@ -30,8 +30,6 @@ try:
     ONNX_AVAILABLE = True
     ONNX_IMPORT_ERROR = None
 except ImportError as e:
-    # commonly caused by an installed `optimum` that doesn't support the
-    # currently installed `transformers` version, not by a missing package
     ONNX_AVAILABLE = False
     ONNX_IMPORT_ERROR = str(e)
     print(e)
@@ -174,8 +172,6 @@ def _load_pipeline(
             model = AutoModelForSequenceClassification.from_pretrained(
                 model_name, local_files_only=cached
             )
-        # ONNX Runtime models always run on CPU here - GPU execution providers
-        # aren't wired up, so device selection would silently be wrong.
         device = "cpu" if loaded_onnx else get_device()
         cap_max_length(tokenizer)
 
@@ -293,7 +289,6 @@ def classify_content(
 
     logger.debug("Classifying content for topic=%s", topic)
 
-    # filter entries by topic
     filtered_indices = []
     texts = []
     for i, entry in enumerate(entries):
@@ -306,13 +301,10 @@ def classify_content(
         del model
         return
 
-    # classify only the filtered entries
     predictions = model.classifier(texts)
     for idx, prediction in zip(filtered_indices, predictions):
         assert isinstance(prediction, list)
 
-        # find topic index
-        # there should be only one topic annotation for the given topic
         tpc_idx: int | None = next(
             (i for i, ann in enumerate(entries[idx].topics) if ann.topic == topic),
             None,

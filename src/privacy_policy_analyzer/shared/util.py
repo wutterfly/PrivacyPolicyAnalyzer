@@ -16,10 +16,7 @@ def cleanup_memory():
         torch.cuda.ipc_collect()
 
 
-# The input length the training module cuts sentences to by default.
 DEFAULT_MAX_LENGTH = 512
-# Tokenizers without a length limit report a huge placeholder instead
-# (transformers' VERY_LARGE_INTEGER, about 1e30).
 _NO_MAX_LENGTH = 1_000_000
 
 

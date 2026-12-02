@@ -14,8 +14,6 @@ class AttributePattern:
     """Holds compiled regex patterns for different attributes."""
 
     patterns: dict[str, list[re.Pattern]]
-    # attribute -> attributes it replaces when both match, e.g. {"PreciseGeolocation": ["LocationData"]}:
-    # "your precise location" is PreciseGeolocation, not also LocationData
     excludes: dict[str, list[str]] = field(default_factory=dict)
 
     @staticmethod
@@ -72,7 +70,6 @@ class AttributePatterns:
     automated_decision: AttributePattern
     certifications: AttributePattern
     user_responsibility: AttributePattern
-    # scope -> patterns per specific value, e.g. {"Device": <Camera, Lock, ...>}
     scope_specifics: dict[str, AttributePattern]
 
     def get_stats(self) -> dict[str, dict[str, int]]:
@@ -104,8 +101,6 @@ class AttributePatterns:
         }
 
 
-# An e-mail address or a phone number is data, not a channel of communication or a
-# kind of phone: it is removed before the scope specifics are matched.
 _SPECIFICS_NOISE = re.compile(
     r"\be-?mail addresse?s?\b"
     r"|\b(?:mobile |cell |telephone |phone )?(?:phone|telephone) numbers?\b"
@@ -117,16 +112,7 @@ _SPECIFICS_NOISE = re.compile(
 def extract_scope_specifics(
     entries: list[RawEntry], patterns: dict[str, AttributePattern]
 ) -> None:
-    """Fill `entry.scope_specifics` of every entry from its scopes.
-
-    A scope that has specific values (a key of `patterns`, e.g. Device,
-    Communication or Event/Program) always gets a list, which is empty if nothing
-    matches, and scopes without specifics get no key. The field is therefore
-    always complete, as the annotation format requires.
-
-    Run it on the final entries, after header propagation, scope smoothing and the
-    merging of table rows, because those steps change the scopes and the texts.
-    """
+    """Fill `entry.scope_specifics` of every entry from its scopes."""
     for entry in entries:
         text = _SPECIFICS_NOISE.sub(" ", entry.text)
         entry.scope_specifics = {
@@ -140,10 +126,8 @@ def extract_attributes(
     entries: list[RawEntry], topic: list[str], content: str, patterns: AttributePattern
 ):
     for entry in entries:
-        # check if topic matches
         for tpc in entry.topics:
             if tpc.topic in topic:
-                # check if content matches
                 for cnt in tpc.contents:
                     if cnt.content == content:
                         matched_attrs = patterns.match(entry.text)
@@ -152,18 +136,13 @@ def extract_attributes(
 
 @dataclass
 class DurationPattern:
-    """Holds compiled regex patterns for duration attributes.
-
-    `normalize`, if given, is applied to the sentence before matching, e.g. to
-    turn spelled-out numbers into digits ("forty-five" -> "45").
-    """
+    """Holds compiled regex patterns for duration attributes."""
 
     unit: AttributePattern
     length: AttributePattern
     normalize: Callable[[str], str] | None = None
 
 
-# digits only, at most 3 of them, so years such as "2019" are not read as a length
 _DIGIT_LENGTH = re.compile(r"^[1-9]\d{0,2}$")
 _TOKEN_EDGE_PUNCTUATION = "()[]{}<>.,;:!?\"'“”‘’"
 
@@ -184,10 +163,8 @@ def extract_duration(
     entries: list[RawEntry], topic: list[str], content: str, patterns: DurationPattern
 ):
     for entry in entries:
-        # check if topic matches
         for tpc in entry.topics:
             if tpc.topic in topic:
-                # check if content matches
                 for cnt in tpc.contents:
                     if cnt.content == content:
                         text = entry.text
@@ -202,8 +179,6 @@ def extract_duration(
                             if matched_units:
                                 current_unit = matched_units[0]
 
-                            # any plain number counts as a length; the language
-                            # patterns still cover spelled-out numbers
                             if _DIGIT_LENGTH.match(token):
                                 current_length = token
                             else:
@@ -269,10 +244,8 @@ def extract_date(
     entries: list[RawEntry], topic: list[str], content: str, patterns: DatePattern
 ):
     for entry in entries:
-        # check if topic matches
         for tpc in entry.topics:
             if tpc.topic in topic:
-                # check if content matches
                 for cnt in tpc.contents:
                     if cnt.content == content:
                         dt = get_date(entry.text, patterns)
@@ -280,7 +253,6 @@ def extract_date(
                             date = dt.date().isoformat()
                             cnt.attributes.append(date)
 
-                        # if multiple pattern matched, remove potential  duplicates
                         cnt.attributes = list(set(cnt.attributes))
 
 
@@ -296,10 +268,8 @@ def extract_email(
 ):
     email_regex = re.compile(patterns.pattern, re.IGNORECASE)
     for entry in entries:
-        # check if topic matches
         for tpc in entry.topics:
             if tpc.topic in topic:
-                # check if content matches
                 for cnt in tpc.contents:
                     if cnt.content == content:
                         matches = email_regex.findall(entry.text)
@@ -318,10 +288,8 @@ def extract_phone(
 ):
     phone_regex = re.compile("|".join(patterns.patterns), re.IGNORECASE)
     for entry in entries:
-        # check if topic matches
         for tpc in entry.topics:
             if tpc.topic in topic:
-                # check if content matches
                 for cnt in tpc.contents:
                     if cnt.content == content:
                         matches = phone_regex.findall(entry.text)
@@ -341,10 +309,8 @@ def extract_url(
 
     url_regex = re.compile("|".join(patterns.patterns), re.IGNORECASE)
     for entry in entries:
-        # check if topic matches
         for tpc in entry.topics:
             if tpc.topic in topic:
-                # check if content matches
                 for cnt in tpc.contents:
                     if cnt.content == content:
                         matches = url_regex.findall(entry.text)

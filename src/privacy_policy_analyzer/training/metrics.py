@@ -39,7 +39,7 @@ def compute_metrics(
 
     preds = predict(logits, thresholds)
     labels = labels.astype(int)
-    nan = np.nan  # labels without positives are left out of macro averages
+    nan = np.nan
 
     metrics = {
         "f1_micro": f1_score(labels, preds, average="micro", zero_division=nan),
@@ -78,7 +78,6 @@ def find_optimal_thresholds(
                 for t in THRESHOLD_GRID
             ]
         )
-        # argmax would pick a NaN score; ignore those
         result[name] = 0.5 if np.isnan(scores).all() else float(THRESHOLD_GRID[int(np.nanargmax(scores))])
     return result
 

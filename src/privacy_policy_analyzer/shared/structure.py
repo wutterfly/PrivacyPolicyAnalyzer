@@ -109,7 +109,7 @@ class TableRowOutput:
     table_id: int
     row_id: int
     header: bool
-    columns: list[tuple[str, str]]  # list of (column_name, cell_text)
+    columns: list[tuple[str, str]]
     type: str = "TableRow"
 
     @staticmethod

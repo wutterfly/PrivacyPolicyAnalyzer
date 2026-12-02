@@ -4,7 +4,7 @@ from privacy_policy_analyzer.shared.util import DEFAULT_MAX_LENGTH, cap_max_leng
 
 
 def test_tokenizer_without_limit_gets_default():
-    tokenizer = SimpleNamespace(model_max_length=int(1e30))  # DeBERTa-v3's placeholder
+    tokenizer = SimpleNamespace(model_max_length=int(1e30))
     cap_max_length(tokenizer)
     assert tokenizer.model_max_length == DEFAULT_MAX_LENGTH
 

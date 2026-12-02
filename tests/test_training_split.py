@@ -29,7 +29,7 @@ def write_file(folder: Path, name: str, n: int) -> None:
 @pytest.fixture
 def folder(tmp_path: Path) -> Path:
     for i in range(10):
-        write_file(tmp_path, f"{i}__policy", 5 + i * 3)  # different sizes
+        write_file(tmp_path, f"{i}__policy", 5 + i * 3)
     write_file(tmp_path, "999__synthesized", 40)
     write_file(tmp_path, "9999__synthesized", 30)
     return tmp_path
@@ -56,7 +56,6 @@ class TestPolicySplit:
         split = make_split(load_corpus(folder))
         for p in PARTITIONS:
             assert any(i.synthetic for i in split.items(p))
-        # same synthetic file shows up in several partitions
         files_per_partition = [set(split.sentences[p]) for p in PARTITIONS]
         assert all("999__synthesized" in f for f in files_per_partition)
 
@@ -72,7 +71,7 @@ class TestSentenceSplit:
         split = make_split(load_corpus(folder), by="sentence")
         assert all(split.policies[p] == [] for p in PARTITIONS)
         sources = [{i.source for i in split.real_items(p)} for p in PARTITIONS]
-        assert len(sources[0] & sources[2]) > 0  # leakage, which is what this mode means
+        assert len(sources[0] & sources[2]) > 0
 
     def test_every_sentence_is_in_exactly_one_partition(self, folder):
         corpus = load_corpus(folder)
@@ -210,8 +209,8 @@ class TestStratifiedSplit:
         counts = lambda c: [positives(split, p, "Deletion", c) for p in PARTITIONS]
         assert all(n >= 1 for n in counts("Three")) and sum(counts("Three")) == 3
         assert all(n >= 1 for n in counts("Five"))
-        assert counts("Two") == [1, 0, 1]  # train and test
-        assert counts("One") == [1, 0, 0]  # train
+        assert counts("Two") == [1, 0, 1]
+        assert counts("One") == [1, 0, 0]
 
     def test_random_split_misses_rare_labels_for_some_seed(self, rare_folder):
         corpus = load_corpus(rare_folder)
@@ -220,7 +219,7 @@ class TestStratifiedSplit:
             if any(positives(make_split(corpus, seed=seed, stratify=False), p, "Deletion", "Three") == 0
                    for p in PARTITIONS)
         ]
-        assert misses  # which is what stratification is for
+        assert misses
 
     def test_policies_are_assigned_as_without_stratification(self, rare_folder):
         corpus = load_corpus(rare_folder)
@@ -234,8 +233,6 @@ class TestStratifiedSplit:
         assert sizes == pytest.approx([0.7, 0.15, 0.15], abs=0.02)
 
     def test_whole_policies_are_taken_into_account(self, tmp_path):
-        # 10__policy is the only policy with ResponsiblePerson; individual sentences
-        # with it should fill the partitions that policy is not in
         for i in range(10):
             write_file(tmp_path, f"{i}__policy", 10)
         write_entries(tmp_path, "10__policy", [
@@ -295,7 +292,6 @@ class TestStratifyManifest:
         assert loaded.stratify and loaded.hash == split.hash
 
     def test_random_split_manifest_has_no_stratify_key(self, rare_folder):
-        # keeps manifests and hashes of earlier (random) splits unchanged
         assert "stratify" not in make_split(load_corpus(rare_folder), stratify=False).to_dict()
 
     def test_old_manifest_is_not_stratified_and_is_refused_for_stratified_run(self, rare_folder, tmp_path):
@@ -379,7 +375,6 @@ class TestLabelFingerprint:
         assert raw["label_fingerprint"] == split.label_fingerprint
         del raw["label_fingerprint"]
         manifest.write_text(json.dumps(raw), encoding="utf-8")
-        # an older manifest loads unchanged, with the same hash
         assert DataSplit.load(manifest, load_corpus(labeled_folder)).hash == split.hash
         self.edit(labeled_folder, lambda a: a["topics"][0]["contents"][0].update(attributes=["X"]))
         with pytest.raises(ValueError, match="changed"):

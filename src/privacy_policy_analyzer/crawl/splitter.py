@@ -38,7 +38,6 @@ class SplitterPattern:
 class SentenceSplitter:
     """Splits text into sentences based on provided patterns."""
 
-    # Pre-compiled patterns at class level for performance
     _MULTI_SPACE: ClassVar[re.Pattern] = re.compile(r" +")
     _NEWLINES: ClassVar[re.Pattern] = re.compile(r"\n+")
     _NUMBERED_PAREN: ClassVar[re.Pattern] = re.compile(r"\(([0-9]+)\)([A-Za-z])")
@@ -50,33 +49,30 @@ class SentenceSplitter:
         r"googleoff: all|googleon: all"
     )
 
-    # Single-pass character replacements using str.translate
     _CHAR_REPLACEMENTS: ClassVar[dict[int, str]] = {
-        0x2018: "'",  # LEFT SINGLE QUOTATION MARK
-        0x2019: "'",  # RIGHT SINGLE QUOTATION MARK
-        0x201C: '"',  # LEFT DOUBLE QUOTATION MARK
-        0x201D: '"',  # RIGHT DOUBLE QUOTATION MARK
+        0x2018: "'",
+        0x2019: "'",
+        0x201C: '"',
+        0x201D: '"',
     }
 
-    # Character replacements for text_to_words
     _WORD_CHAR_REPLACEMENTS: ClassVar[dict[int, str]] = {
-        0x00A0: " ",  # NO-BREAK SPACE
-        0x200D: " ",  # ZERO WIDTH JOINER
-        0x2170: "i",  # SMALL ROMAN NUMERAL ONE
-        0x2171: "ii",  # SMALL ROMAN NUMERAL TWO
-        0x2172: "iii",  # SMALL ROMAN NUMERAL THREE
-        0x2173: "iv",  # SMALL ROMAN NUMERAL FOUR
-        0x2174: "v",  # SMALL ROMAN NUMERAL FIVE
-        0x2175: "vi",  # SMALL ROMAN NUMERAL SIX
-        0x2176: "vii",  # SMALL ROMAN NUMERAL SEVEN
-        0x2177: "viii",  # SMALL ROMAN NUMERAL EIGHT
-        0x2178: "ix",  # SMALL ROMAN NUMERAL NINE
-        0x2179: "x",  # SMALL ROMAN NUMERAL TEN
-        0x217A: "xi",  # SMALL ROMAN NUMERAL ELEVEN
-        0x217B: "xii",  # SMALL ROMAN NUMERAL TWELVE
+        0x00A0: " ",
+        0x200D: " ",
+        0x2170: "i",
+        0x2171: "ii",
+        0x2172: "iii",
+        0x2173: "iv",
+        0x2174: "v",
+        0x2175: "vi",
+        0x2176: "vii",
+        0x2177: "viii",
+        0x2178: "ix",
+        0x2179: "x",
+        0x217A: "xi",
+        0x217B: "xii",
     }
 
-    # String replacements combined into single regex pass
     _STRING_REPLACEMENTS: ClassVar[dict[str, str]] = {
         " ,": ",",
         " .": ".",
@@ -110,25 +106,19 @@ class SentenceSplitter:
         self.sentence_not_split_pattern = config.sentence_not_split_pattern
 
     def text_postprocessing(self, text: str) -> str:
-        # Single-pass character replacements (quotes)
         text = text.translate(self._CHAR_REPLACEMENTS)
 
-        # Single-pass string replacements (punctuation spacing)
         text = self._STRING_REPLACEMENT_PATTERN.sub(
             lambda m: self._STRING_REPLACEMENTS[m.group(0)], text
         )
 
-        # Normalize multiple spaces to single space
         text = self._MULTI_SPACE.sub(" ", text)
 
-        # Fix numbered parentheses: "(2)word" -> "(2) word"
         text = self._NUMBERED_PAREN.sub(r"(\1) \2", text)
 
-        # Fix apostrophe contractions
         text = self._APOSTROPHE_D.sub("'d", text)
         text = self._APOSTROPHE_S.sub("'s", text)
 
-        # Remove button texts in single pass
         text = self._BUTTON_TEXTS.sub("", text)
 
         return text.strip()
@@ -136,10 +126,8 @@ class SentenceSplitter:
     def text_to_words(self, text: str) -> list[str]:
         assert isinstance(text, str)
 
-        # Replace newlines with spaces
         text = self._NEWLINES.sub(" ", text)
 
-        # Single-pass character replacements for special chars and roman numerals
         text = text.translate(self._WORD_CHAR_REPLACEMENTS)
 
         for old, new in self.replace_words:
@@ -165,17 +153,14 @@ class SentenceSplitter:
                     pat.search(current_sentence + " " + word)
                     for pat in self.sentence_not_split_pattern
                 ):
-                    # do not split here
                     current_sentence += " " + word
                     continue
                 else:
-                    # split here
                     current_sentence += " " + word
                     sentences.append(current_sentence.strip())
                     current_sentence = ""
                     continue
 
-            # ------------------
 
             contains_first_on = any(pat.search(word) for pat in self.first_on_newline)
             contains_not_first_on = any(
@@ -183,19 +168,16 @@ class SentenceSplitter:
             )
 
             if contains_first_on and not contains_not_first_on:
-                # split here
                 sentences.append(current_sentence.strip())
                 current_sentence = ""
                 current_sentence += " " + word
                 continue
 
-            # ------------------
 
             current_sentence += " " + word
 
         sentences.append(current_sentence.strip())
 
-        # filter empty sentencs
         sentences = [s.strip() for s in sentences if s.strip() != ""]
         sentences = [self.text_postprocessing(s) for s in sentences]
 

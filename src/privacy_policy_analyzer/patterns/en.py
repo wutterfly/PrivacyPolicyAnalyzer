@@ -8,7 +8,6 @@ from privacy_policy_analyzer.analysis.attributes import (
 )
 from privacy_policy_analyzer.crawl.splitter import SplitterPattern
 
-# ------------------------------------------------------------------------------------------
 
 EN_SPLITTER_CONFIG: SplitterPattern = SplitterPattern.from_parts(
     replace_words=[
@@ -67,8 +66,6 @@ EN_SPLITTER_CONFIG: SplitterPattern = SplitterPattern.from_parts(
 )
 """ English language splitter configuration. """
 
-
-# ------------------------------------------------------------------------------------------
 
 EN_PATTERN_CONFIG: AttributePatterns = AttributePatterns(
     data_type=AttributePattern.from_dict(
@@ -381,8 +378,6 @@ EN_PATTERN_CONFIG: AttributePatterns = AttributePatterns(
             "PageResponseTime": ["page response time", "website response time"],
             "ScreenResolution": ["screen resolution", "display resolution"],
             "LocationData": ["(?<!in )(?<!in your )(?<!in the )(?<!various )\\b(?:geo)?locations?\\b"],
-            # precise location: an explicit "precise / exact" location, GPS, or latitude and longitude;
-            # not approximate, general, IP-based or city/region-level location (those stay LocationData)
             "PreciseGeolocation": [
                 "(?<!non-)(?<!non )(?<!less )\\b(?:precise|exact|accurate)(?:\\s+or\\s+approximate)?\\s+(?:geo-?\\s?)?locations?\\b",
                 "(?<!non-)(?<!non )(?<!less )\\b(?:precise|exact)\\s+(?:geographic(?:al)?\\s+)?(?:position(?:ing)?|whereabouts)\\b",
@@ -1443,8 +1438,6 @@ EN_PATTERN_CONFIG: AttributePatterns = AttributePatterns(
                 "\\bu\\.s\\.a\\.(?!\\w)",
                 "\\bu\\.s\\.(?!\\w)",
                 "\\bamerica\\b",
-                # "US" only as an all-caps abbreviation, since matched
-                # case-insensitively it collides with the common word "us"
                 "\\b(?-i:US)\\b",
             ],
             "United Kingdom": [
@@ -2657,7 +2650,6 @@ EN_DATE_PATTERN_CONFIG: DatePattern = DatePattern(
     {
         "%Y-%m-%d": "\\b\\d{4}-\\d{1,2}-\\d{1,2}\\b",
         "%Y/%m/%d": "\\b\\d{4}/\\d{1,2}/\\d{1,2}\\b",
-        # "%m/%d/%Y": "\\b\\d{1,2}/\\d{1,2}/\\d{4}\\b",
         "%m/%d/%Y": "\\b(?:0?[1-9]|1[0-2])/\\d{1,2}/\\d{4}\\b",
         "%m-%d-%Y": "\\b\\d{1,2}-\\d{1,2}-\\d{4}\\b",
         "%d.%m.%Y": "\\b\\d{1,2}\\.\\d{1,2}\\.\\d{4}\\b",

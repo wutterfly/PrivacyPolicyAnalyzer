@@ -87,18 +87,7 @@ def run_experiment(
     dry_run: bool = False,
     stratify: bool = True,
 ) -> list:
-    """Trains every model on every task (default: all tasks of the schema).
-
-    The data is split once and the split is frozen to ``<out_dir>/split.json``,
-    so all models and tasks share train/eval/test and reruns reproduce it.
-    ``split_by="policy"`` (default) keeps each policy whole in one partition and
-    splits synthetic and individual sentences one by one; ``"sentence"`` splits every
-    sentence individually (leaks near-duplicates across partitions). ``stratify``
-    (default) distributes the sentences split one by one label by label, so every
-    label reaches train, eval and test where possible. Runs that already finished
-    with identical inputs are skipped unless ``force``.
-    ``dry_run`` only prints the split and the per-task sample counts.
-    """
+    """Trains every model on every task (default: all tasks of the schema)."""
 
     out_dir = Path(out_dir)
     corpus = load_corpus(Path(data_dir))
@@ -106,7 +95,6 @@ def run_experiment(
     tasks = list(tasks) if tasks is not None else Task.all(schema)
 
     if dry_run:
-        # same split as a real run, but nothing is written
         manifest = out_dir / SPLIT_FILE
         split = prepare_split(
             corpus, manifest if manifest.exists() else None, config.seed, ratios, resplit,
@@ -115,7 +103,7 @@ def run_experiment(
         print(describe_plan(split, tasks, schema))
         return []
 
-    from privacy_policy_analyzer.training.trainer import train  # needs torch
+    from privacy_policy_analyzer.training.trainer import train
     from privacy_policy_analyzer.training.util import set_global_seed
 
     set_global_seed(config.seed, config.deterministic)

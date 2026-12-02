@@ -6,8 +6,6 @@ from privacy_policy_analyzer.shared.logging import get_logger
 
 logger = get_logger(__name__)
 
-# Fallback labels used when no real label applies: scopes (scopes) fall back
-# to "Unspecified", topics and contents fall back to "Other".
 UNSPECIFIED_SCOPE = "Unspecified"
 OTHER = "Other"
 
@@ -32,15 +30,10 @@ class TopicAnnotation:
 class EntryScores:
     """Raw model scores for a single entry, for every label the models
     returned - not only the ones above their threshold.
-
-    Filled in by the classification stage and used by gated header
-    propagation. Transient: never serialized with the analysis results.
     """
 
     scopes: dict[str, float] = field(default_factory=dict)
     topics: dict[str, float] = field(default_factory=dict)
-    # topic -> content -> score; only for topics the entry had when the
-    # content model of that topic ran
     contents: dict[str, dict[str, float]] = field(default_factory=dict)
 
 
@@ -53,8 +46,6 @@ class RawEntry:
     scopes: list[str]
     topics: list[TopicAnnotation]
     scores: EntryScores = field(default_factory=EntryScores, repr=False, compare=False)
-    # second scope layer: for every scope with specifics (e.g. Device, Communication,
-    # Event/Program) a list of specific values, possibly empty, e.g. {"Device": ["Camera"]}
     scope_specifics: dict[str, list[str]] = field(default_factory=dict)
 
 
@@ -117,11 +108,7 @@ def read_raw_entry(data: dict) -> RawEntry:
 
 
 def read_training_documents(folder: Path) -> list[tuple[str, list[RawEntry]]]:
-    """Reads all annotated files from the folder as ``(name, entries)`` pairs.
-
-    The name is the file stem. Files are returned sorted by name so the result
-    does not depend on the order the file system lists them in.
-    """
+    """Reads all annotated files from the folder as ``(name, entries)`` pairs."""
 
     documents: list[tuple[str, list[RawEntry]]] = []
     for filename in sorted(folder.glob("*.json"), key=lambda p: p.name):

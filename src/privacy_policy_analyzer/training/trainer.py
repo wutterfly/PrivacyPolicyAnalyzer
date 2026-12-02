@@ -52,9 +52,9 @@ class TrainResult:
 
     task: Task
     model_name: str
-    status: str  # "trained" | "cached" | "skipped"
+    status: str
     results_file: Path | None = None
-    metrics: dict | None = None  # test metrics at threshold 0.5
+    metrics: dict | None = None
     reason: str | None = None
 
 
@@ -141,18 +141,11 @@ def train(
     config: TrainingConfig = TrainingConfig(),
     force: bool = False,
 ) -> TrainResult:
-    """Trains ``model_name`` on the train partition of ``split`` for ``task``.
-
-    The eval partition selects the best epoch and the per-label thresholds; the
-    test partition is only evaluated once, at the end. Results go to
-    ``<out_dir>/<task>/training_results_<model>.json`` and the model to
-    ``<out_dir>/<task>/<model>/``. A run whose results file carries the same
-    ``run_id`` is not repeated unless ``force``.
-    """
+    """Trains ``model_name`` on the train partition of ``split`` for ``task``."""
 
     out_dir = Path(out_dir)
     label2id = task.label2id(schema)
-    names = list(label2id)  # insertion order == id order
+    names = list(label2id)
     results_file = results_path(out_dir, task, model_name)
     rid = run_id(model_name, task, config, split, schema)
 
@@ -176,10 +169,9 @@ def train(
 
     start = perf_counter()
     cleanup_memory()
-    set_global_seed(config.seed, config.deterministic)  # before the head is initialised
+    set_global_seed(config.seed, config.deterministic)
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
-    # saved with the model, so that inference truncates like training (DeBERTa-v3's tokenizer sets no limit)
     tokenizer.model_max_length = config.max_length
     ratio = config.oversampling if config.oversampling is not None else task.default_oversampling
     train_index = oversample_indices(
@@ -205,10 +197,8 @@ def train(
     args = TrainingArguments(
         output_dir=str(run_dir),
         eval_strategy="epoch",
-        # not "best": with it transformers never records best_model_checkpoint, so
-        # load_best_model_at_end silently keeps the last epoch instead of the best
         save_strategy="epoch",
-        save_total_limit=1,  # keeps the best checkpoint (plus the last one)
+        save_total_limit=1,
         save_only_model=True,
         load_best_model_at_end=True,
         metric_for_best_model="f1_macro",
@@ -221,7 +211,7 @@ def train(
         weight_decay=config.weight_decay,
         warmup_ratio=config.warmup_ratio,
         optim=config.optim,
-        auto_find_batch_size=False,  # would make the batch size depend on free memory
+        auto_find_batch_size=False,
         seed=config.seed,
         data_seed=config.seed,
         dataloader_pin_memory=torch.cuda.is_available(),
@@ -250,7 +240,6 @@ def train(
     )
     trainer.train()
 
-    # eval partition: thresholds; test partition: touched once, here
     eval_out = trainer.predict(ds_eval)
     thresholds = find_optimal_thresholds(eval_out.predictions, eval_out.label_ids, names)
     tuned = thresholds_array(thresholds, names)
@@ -269,7 +258,7 @@ def train(
                 }
 
     trainer.save_model(str(run_dir))
-    for checkpoint in run_dir.glob("checkpoint-*"):  # only the best one was kept; the final model is saved above
+    for checkpoint in run_dir.glob("checkpoint-*"):
         shutil.rmtree(checkpoint, ignore_errors=True)
 
     final = test_metrics["all"]["at_0.5"] if test_metrics else None
@@ -293,7 +282,7 @@ def train(
         "eval_metrics": compute_metrics(eval_out.predictions, eval_out.label_ids, names),
         "test_metrics": test_metrics,
         "optimal_thresholds": thresholds,
-        "final_metrics": final,  # test, threshold 0.5, real + synthetic sentences
+        "final_metrics": final,
         "environment": _environment(),
     }
     results_file.parent.mkdir(parents=True, exist_ok=True)

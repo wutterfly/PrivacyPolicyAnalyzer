@@ -15,13 +15,11 @@ TEST_CASES = [
         dt(2020, 1, 1),
     ),
     ("Last Updated: May 8th, 2026", dt(2026, 5, 8)),
-    #
     ("Effective Date: Mar. 3rd, 2019", dt(2019, 3, 3)),
     ("Updated Sep 22nd, 2022", dt(2022, 9, 22)),
-    ("Revised: Jun 2nd, 2023", dt(2023, 6, 2)),  # no comma before year
+    ("Revised: Jun 2nd, 2023", dt(2023, 6, 2)),
     ("Posted on Apr. 1st, 2021.", dt(2021, 4, 1)),
     ("As of Nov 30th, 2020", dt(2020, 11, 30)),
-    #
     ("Effective January 01, 2020", dt(2020, 1, 1)),
     ("Updated: December 25, 2021", dt(2021, 12, 25)),
     ("Last revised February 28, 2024.", dt(2024, 2, 28)),

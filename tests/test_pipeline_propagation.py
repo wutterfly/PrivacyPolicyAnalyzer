@@ -22,8 +22,6 @@ HTML = (
     "</body></html>"
 )
 
-# model scores per sentence: the header is clearly about sharing, the first
-# sentence nearly (0.35 against a threshold of 0.6), the second not at all
 TOPIC_SCORES = {
     "Sharing": {"Sharing": 0.9},
     "We give data to partners.": {"Sharing": 0.35},
@@ -94,7 +92,6 @@ class TestPipelinePropagation:
         assert "blocked" not in result.stats["propagate"]["scope_topic"]
 
     def test_with_a_gate_only_sentences_that_nearly_scored_it_inherit_the_topic(self):
-        # floor = 0.5 * 0.6 = 0.3: passes for 0.35, blocks 0.02
         result = analyze(PropagationConfig(topics=True, topic_floor_ratio=0.5))
         topics = topics_by_text(result)
         assert topics["We give data to partners."] == ["Sharing"]
@@ -113,7 +110,6 @@ class TestPipelinePropagation:
         result = analyze(PropagationConfig(enabled=False))
         topics = topics_by_text(result)
         assert topics["Sharing"] == ["Sharing"]
-        # the 0.35 sentence misses its threshold of 0.6 and gets nothing
         assert "Sharing" not in topics["We give data to partners."]
         assert "Sharing" not in topics["The weather is nice."]
         propagate = result.stats["propagate"]
@@ -126,12 +122,10 @@ class TestPipelinePropagation:
 
         scores = entries["We give data to partners."]["scores"]
         assert scores["scopes"] == {"Website": 0.8}
-        assert scores["topics"] == {"Sharing": 0.35}  # below its threshold, kept anyway
-        # contents are scored for the topics the sentence had when the model ran
+        assert scores["topics"] == {"Sharing": 0.35}
         assert scores["contents"]["Sharing"] == {"DataType": 0.9}
 
     def test_scores_are_the_same_with_and_without_propagation(self):
-        # propagation changes labels, never what the models said
         def scores(propagation: PropagationConfig) -> dict:
             return {
                 e["text"]: e["scores"]["topics"]

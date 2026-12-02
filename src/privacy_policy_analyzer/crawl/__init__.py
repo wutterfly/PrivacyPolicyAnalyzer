@@ -182,19 +182,7 @@ def crawl(
     splitter_configs: dict[Language, SplitterPattern],
     allow_fallback: bool,
 ) -> CollectedPolicy | CrawlError | UnsupportedLanguage:
-    """Crawl a privacy policy from a given URL.
-
-    If `prefered_language` is given, the crawled content is validated
-    against it (WrongLanguage on mismatch). If None, the language is
-    auto-detected from the scraped content instead. Either way, the
-    resolved language's splitter config is looked up from
-    `splitter_configs`.
-
-    If that language isn't registered there: when `allow_fallback` is True,
-    a best-effort substitute is used instead (Language.EN if registered,
-    otherwise any other registered language); when False, UnsupportedLanguage
-    is returned.
-    """
+    """Crawl a privacy policy from a given URL."""
 
     logger.debug("Crawling url=%s", url)
 
@@ -208,7 +196,6 @@ def crawl(
     except Exception as e:
         raise e
 
-    # get somewhat clean text to detect language
     copy_content = BeautifulSoup(str(main_content), "html5lib")
     for item in copy_content.find_all(["select", "option"]):
         item.decompose()

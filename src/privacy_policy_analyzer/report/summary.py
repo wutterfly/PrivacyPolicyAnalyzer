@@ -10,8 +10,6 @@ from privacy_policy_analyzer.shared.logging import get_logger
 
 logger = get_logger(__name__)
 
-# -------------- Definition Entry -----------------
-
 
 def is_definition_entry(entry: StructuredEntry) -> bool:
     for tpc in entry.topics:
@@ -20,9 +18,6 @@ def is_definition_entry(entry: StructuredEntry) -> bool:
                 if cnt.content == "Definition":
                     return True
     return False
-
-
-# --------------- Security/Privacy -----------------
 
 
 @dataclass
@@ -93,7 +88,6 @@ def extract_security_privacy_information(
                 elif cnt.content == "SecurityHints":
                     hints += 1
 
-    #
     return SecurityPrivacyInformation(
         transmission=transmission,
         physical=physical,
@@ -105,9 +99,6 @@ def extract_security_privacy_information(
         technical_security=list(technical_security),
         contractuals=list(contractuals),
     )
-
-
-# --------------- Legal Basis -----------------
 
 
 @dataclass
@@ -185,9 +176,6 @@ def extract_legal_basis_information(
     )
 
 
-# --------------- User Rights -----------------
-
-
 @dataclass
 class UserRightsInformation:
     access: bool
@@ -263,7 +251,6 @@ def extract_user_rights_information(
                 elif cnt.content == "NotBeDiscriminated":
                     no_discrimination = True
 
-    # adjust no_discrimination based on california specificity
     if not california_specific and not no_discrimination:
         no_discrimination = None
 
@@ -280,13 +267,10 @@ def extract_user_rights_information(
     )
 
 
-# --------------- Audience -----------------
-
-
 @dataclass
 class AudienceInformation:
-    children: bool  # whether children are addressed
-    children_processing: bool  # whether children data is processed
+    children: bool
+    children_processing: bool
 
     beta_tester: bool
 
@@ -306,7 +290,6 @@ def extract_audience_information(data: list[StructuredEntry]) -> AudienceInforma
     children = False
     children_processing = False
 
-    # check for children and not processing
     for entry in data:
         _children = False
         _not_processing = False
@@ -334,7 +317,6 @@ def extract_audience_information(data: list[StructuredEntry]) -> AudienceInforma
             children_processing = False
             break
 
-    # check for country specific audience
     audience_countries = set()
     for entry in data:
         for tpc in entry.topics:
@@ -349,7 +331,6 @@ def extract_audience_information(data: list[StructuredEntry]) -> AudienceInforma
     audience_countries.discard("CountriesOutsideOf")
     audience_countries.discard("AndOther")
 
-    # check for beta tester audience
     beta_tester = False
     for entry in data:
         for tpc in entry.topics:
@@ -366,9 +347,6 @@ def extract_audience_information(data: list[StructuredEntry]) -> AudienceInforma
         audience_countries=list(audience_countries),
         beta_tester=beta_tester,
     )
-
-
-#  --------------- Purpose Information -----------------
 
 
 @dataclass
@@ -418,7 +396,6 @@ def extract_purpose_information(data: list[StructuredEntry]) -> PurposeInformati
     third_party_purposes = set()
 
     for entry in data:
-        # check whether processing, sharing, retention, or selling is not done
         skip = False
         for tpc in entry.topics:
             if skip:
@@ -453,7 +430,6 @@ def extract_purpose_information(data: list[StructuredEntry]) -> PurposeInformati
                         skip = True
                         break
 
-        # if it's negated, skip
         if skip:
             continue
 
@@ -520,9 +496,6 @@ def extract_purpose_information(data: list[StructuredEntry]) -> PurposeInformati
         purposes=list(purposes),
         third_party_purposes=list(third_party_purposes),
     )
-
-
-# --------------- Third Party -----------------
 
 
 @dataclass
@@ -599,9 +572,6 @@ def extract_third_party_information(
     )
 
 
-# --------------- Data Type -----------------
-
-
 @dataclass
 class DataTypeInformation:
     data_types: list[str]
@@ -638,7 +608,7 @@ def collect_data_types_by_level(
 
         for level, dt in enumerate(hierarchy_entry.path):
             if level == 0:
-                continue  # skip root
+                continue
 
             if level not in data_type_count:
                 data_type_count[level] = set()
@@ -654,7 +624,6 @@ def extract_data_type_information(
     data_types = set()
     beta_tester_data_types = set()
 
-    # extract data types
     look_in = ["Processing", "Sharing", "Retention", "Deletion", "Selling"]
     for entry in data:
         beta_tester = False
@@ -666,7 +635,6 @@ def extract_data_type_information(
                         break
 
         for tpc in entry.topics:
-            # check only relevant topics
             if tpc.topic in look_in:
                 for cnt in tpc.contents:
                     if cnt.content == "DataType":
@@ -687,9 +655,6 @@ def extract_data_type_information(
         beta_tester_data_types=list(beta_tester_data_types),
         beta_tester_data_types_level=beta_tester_data_types_level,
     )
-
-
-# --------------- Processing Information -----------------
 
 
 @dataclass
@@ -731,7 +696,6 @@ def extract_processing_information(
                 if cnt.content == "Profiling":
                     _not = "NotProfiling" in cnt.attributes
 
-                    # if profiling is not already true, set it to false
                     if profiling is None:
                         profiling = not _not
                     elif profiling is False:
@@ -741,7 +705,6 @@ def extract_processing_information(
                 elif cnt.content == "AutomatedDecisionMaking":
                     _not = "NotAutomatedDecisionMaking" in cnt.attributes
 
-                    # if automated decision is not already true, set it to false
                     if automated_decision is None:
                         automated_decision = not _not
                     elif automated_decision is False:
@@ -759,9 +722,6 @@ def extract_processing_information(
         tracking=list(tracking),
         method_source=list(method_source),
     )
-
-
-# --------------- Sharing Information -----------------
 
 
 @dataclass
@@ -806,9 +766,6 @@ def extract_sharing_information(
     )
 
 
-# --------------- Selling Information -----------------
-
-
 @dataclass
 class SellingInformation:
     data_types: list[str]
@@ -841,7 +798,6 @@ def extract_selling_information(
         is_not_selling = False
         items = set()
 
-        # extract selling information
         for tpc in entry.topics:
             if tpc.topic != "Selling":
                 continue
@@ -856,11 +812,9 @@ def extract_selling_information(
                 elif cnt.content == "DataType":
                     items.update(cnt.attributes)
 
-        # skip if not selling is done
         if not selling or is_not_selling:
             continue
 
-        # classify selling type
         if is_merger_acquisition:
             merger_acquisition = True
         else:
@@ -873,9 +827,6 @@ def extract_selling_information(
         merger_acquisition=merger_acquisition,
         selling_not_merger_acquisition=selling_not_merger_acquisition,
     )
-
-
-# --------------- Retention Information -----------------
 
 
 @dataclass
@@ -940,9 +891,6 @@ def extract_retention_information(
     )
 
 
-# --------------- Change Information -----------------
-
-
 @dataclass
 class PolicyInformation:
     total_sentences: int
@@ -974,7 +922,6 @@ def extract_change_information(
             if tpc.topic != "Policy":
                 continue
 
-            # extract change
             for cnt in tpc.contents:
                 if cnt.content != "Change":
                     continue
@@ -992,7 +939,6 @@ def extract_change_information(
                         )
                         continue
 
-            # extract external reference
             for cnt in tpc.contents:
                 if cnt.content == "External":
                     external_ref += 1
@@ -1005,9 +951,6 @@ def extract_change_information(
         external_ref=external_ref,
         data_protection_officer=data_protection_officer,
     )
-
-
-# --------------- Scope Information -----------------
 
 
 @dataclass
@@ -1098,9 +1041,6 @@ def extract_scope_information(
     )
 
 
-# --------------- Contact Information -----------------
-
-
 @dataclass
 class ContactInformation:
     email: bool
@@ -1135,7 +1075,6 @@ def extract_contact_information(data: list[StructuredEntry]) -> ContactInformati
     urls = []
 
     for entry in data:
-        # skip references to external policy
         is_external = False
         for tpc in entry.topics:
             if tpc.topic == "Policy":
@@ -1161,8 +1100,6 @@ def extract_contact_information(data: list[StructuredEntry]) -> ContactInformati
                 elif cnt.content == "Phone":
                     phone = True
 
-                    # not @
-                    # and all numbers, and +, -, (, ), space
                     if "@" not in cnt.attributes and all(
                         c.isdigit() or c in "+-() " for c in "".join(cnt.attributes)
                     ):
@@ -1170,7 +1107,6 @@ def extract_contact_information(data: list[StructuredEntry]) -> ContactInformati
                 elif cnt.content == "Website":
                     website = True
                     for attr in cnt.attributes:
-                        # check if attr has a valid Domain name
                         if (
                             "@" not in attr
                             and "." in attr
@@ -1217,9 +1153,6 @@ def extract_contact_information(data: list[StructuredEntry]) -> ContactInformati
     )
 
 
-# --------------- Boilerplate Information -----------------
-
-
 @dataclass
 class BoilerplateInformation:
     boilerplate_sentences: int
@@ -1241,11 +1174,9 @@ def extract_boilerplate_information(
     boilerplate_sentences = 0
 
     for entry in data:
-        # only consider sentences that have 1 topic
         if len(entry.topics) > 1:
             continue
 
-        # check that the only topic is "Other"
         for tpc in entry.topics:
             if tpc.topic == "Other":
                 boilerplate_sentences += 1
@@ -1260,9 +1191,6 @@ def extract_boilerplate_information(
         boilerplate_sentences=boilerplate_sentences,
         boilerplate_sentences_percentage=boilerplate_sentences_percentage,
     )
-
-
-# --------------- Privacy Properties -----------------
 
 
 @dataclass
@@ -1328,9 +1256,6 @@ class PrivacyProperties:
         )
 
 
-# EU member state names, as they appear as "Country" attribute values in
-# privacy_policy_analyzer.patterns.en (the "European Union"/"EEA"/"Europe"
-# region tokens are treated separately, see below).
 EU_MEMBER_STATES: frozenset[str] = frozenset(
     {
         "Austria",
@@ -1363,7 +1288,6 @@ EU_MEMBER_STATES: frozenset[str] = frozenset(
     }
 )
 
-# "Country" attribute values that stay within (or don't leave) the EU.
 EU_OR_UNSPECIFIED_COUNTRY_VALUES: frozenset[str] = EU_MEMBER_STATES | {
     "European Union",
 }
@@ -1377,7 +1301,6 @@ def _classify_data_type(data_type: str, hierarchy: DataHierarchy) -> str | None:
         logger.warning("Data type not found in hierarchy: data_type=%s", data_type)
         return None
 
-    # path[0] is the "Data" root, path[1] is the top-level category
     return hierarchy_entry.path[1]
 
 
@@ -1442,7 +1365,6 @@ def extract_properties(
 
                     _not = "NotProfiling" in cnt.attributes
 
-                    # if profiling is not already true, set it to false
                     if profiling is None:
                         profiling = not _not
                     elif profiling is False:
@@ -1468,11 +1390,6 @@ def extract_properties(
                 if is_local:
                     data_types_local.update(topic_data_types)
 
-                # retention info: fixed timeframes (StorageDuration attributes,
-                # e.g. "Months: 2") as well as non-fixed-timeframe rationales
-                # (StatutoryRetention/LegalBasisDuration/Necessity are flags
-                # with no attributes of their own, so the content name itself
-                # is used as the value).
                 retention_values: list[str] = []
                 for cnt in tpc.contents:
                     if cnt.content == "StorageDuration":
@@ -1517,9 +1434,6 @@ def extract_properties(
         sharing_outside_eu_countries=list(sharing_outside_eu_countries),
         data_types_local=list(data_types_local),
     )
-
-
-# --------------- Summary Report -----------------
 
 
 @dataclass
@@ -1581,7 +1495,6 @@ def create_summary_report(
 ) -> SummaryReport:
     """Create a summary report from structured data entries."""
 
-    # extract scope information before filtering
     scope = extract_scope_information(data)
 
     filtered = []
@@ -1608,19 +1521,13 @@ def create_summary_report(
     purpose = extract_purpose_information(filtered)
     third_party = extract_third_party_information(filtered)
 
-    # these are scope-agnostic: contact details, user rights, boilerplate
-    # ratio and policy/change info apply to the whole policy regardless of
-    # which scopes were included/excluded, so they're extracted from the
-    # unfiltered data (like `scope` above) rather than `filtered`.
     policy = extract_change_information(data)
     contact = extract_contact_information(data)
     user_rights = extract_user_rights_information(data)
     boilerplate = extract_boilerplate_information(data)
 
-    # privacy properties report
     privacy_properties = extract_properties(filtered, data_hierarchy)
 
-    #
     return SummaryReport(
         policy=policy,
         scope=scope,

@@ -91,7 +91,6 @@ def create_detailed_report(
         entry: StructuredEntry = data[i]
         next_entry = data[i + 1] if i + 1 < len(data) else None
 
-        # check current entry include/exclude
         include = False
         for scope in entry.scopes:
             if exclude_scopes and scope in exclude_scopes:
@@ -102,7 +101,6 @@ def create_detailed_report(
         if not include:
             continue
 
-        # check previous entry include/exclude
         if prev_entry:
             include = False
             for scope in prev_entry.scopes:
@@ -115,7 +113,6 @@ def create_detailed_report(
             if not include:
                 prev_entry = None
 
-        # check next entry include/exclude
         if next_entry:
             include = False
             for scope in next_entry.scopes:
@@ -248,11 +245,9 @@ def create_detailed_report(
                     if cnt.content == "TechnicalPrivacyMeasures":
                         privacy_modifier.extend(cnt.attributes)
 
-            # Skip if something is not done
             if not_modifier:
                 continue
 
-            #  Determine neighboring entries' structures
             curr_structure = entry.structure
             if isinstance(curr_structure, Header):
                 prev_entry = None
@@ -272,7 +267,6 @@ def create_detailed_report(
                 if next_entry and not isinstance(next_entry.structure, Text):
                     next_entry = None
 
-            # Fill in missing purpose and legal_basis from neighboring entries
 
             if prev_entry and data_types and not purpose:
                 for tpc in prev_entry.topics:
@@ -334,7 +328,6 @@ def create_detailed_report(
 
                 rows[data_type].append(row)
 
-    # compact rows by data_type
 
     rows_compacted: list[DataTypeRow] = []
     for data_type, row_list in rows.items():

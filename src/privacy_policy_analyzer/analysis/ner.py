@@ -25,8 +25,6 @@ try:
     ONNX_AVAILABLE = True
     ONNX_IMPORT_ERROR = None
 except ImportError as e:
-    # commonly caused by an installed `optimum` that doesn't support the
-    # currently installed `transformers` version, not by a missing package
     ONNX_AVAILABLE = False
     ONNX_IMPORT_ERROR = str(e)
 
@@ -44,18 +42,10 @@ class LoadedNERModel:
 class NERModelConfig:
     model_name: str
 
-    # score threshold per entity group (e.g. "ORG", "PER", "LOC", "MISC").
-    # an entity group missing from this dict is not extracted at all, unlike
-    # ModelConfig.thresholds in classification.py, since not every entity
-    # group found by the model is necessarily wanted.
     thresholds: dict[str, float]
 
-    # matched words to drop regardless of score (case-insensitive, exact
-    # match), for post-processing model quirks - e.g. this NER model tags
-    # bare domain endings like "com"/"info" as "ORG".
     excluded_terms: list[str]
 
-    # matched words shorter than this (in characters) are dropped.
     min_length: int
 
 
@@ -134,8 +124,6 @@ def _load_pipeline(
             model = AutoModelForTokenClassification.from_pretrained(
                 model_name, local_files_only=cached
             )
-        # ONNX Runtime models always run on CPU here - GPU execution providers
-        # aren't wired up, so device selection would silently be wrong.
         device = "cpu" if loaded_onnx else get_device()
         cap_max_length(tokenizer)
 
@@ -164,12 +152,6 @@ def extract_entities(
 ):
     """Run named entity recognition and merge matches into each entry's
     `topic` -> `content` content attributes.
-
-    Only entries that already have one of the given topics with a matching
-    `content` block are processed (mirroring classify_content's and
-    extract_attributes' filtering) - this augments existing attributes, it
-    does not create new topic/content annotations. Mutates `entries` in
-    place, matching extract_attributes' contract in attributes.py.
     """
     filtered_indices = []
     texts = []

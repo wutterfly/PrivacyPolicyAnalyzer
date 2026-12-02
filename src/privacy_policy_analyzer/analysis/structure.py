@@ -50,10 +50,7 @@ class StructuredEntry:
     scopes: list[str]
     topics: list[TopicAnnotation]
     structure: Text | Header | List | TableCell
-    # raw model scores for every label (see EntryScores); None where nothing was
-    # classified, e.g. for entries without text of their own
     scores: EntryScores | None = None
-    # second scope layer: scope -> specific values (see RawEntry)
     scope_specifics: dict[str, list[str]] = field(default_factory=dict)
 
     @staticmethod
@@ -214,7 +211,6 @@ class StructuredTextMappings:
             else:
                 assert False, f"Unknown content type: {type(entry)}"
 
-        # construct raw entries
         raw_entries: list[RawEntry] = [
             RawEntry(line_number=i, text=text, scopes=[], topics=[])
             for i, text in enumerate(texts)

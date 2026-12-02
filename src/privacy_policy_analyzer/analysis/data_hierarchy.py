@@ -32,11 +32,9 @@ class HierarchyEntry:
         current_path: list[str] = [],
         current_level: int = 0,
     ) -> DataTypePath | None:
-        # Check if data_type is in current node's types
         if data_type in self.types:
-            # Found it! Build the complete path
             full_path = current_path + [data_type]
-            parent_types = current_path.copy()  # All types before this one
+            parent_types = current_path.copy()
 
             return DataTypePath(
                 data_type=data_type,
@@ -46,9 +44,7 @@ class HierarchyEntry:
                 is_leaf=self.children is None or len(self.children) == 0,
             )
 
-        # If not found and has children, search recursively
         if self.children:
-            # Add current node's primary type (first in list) to path
             new_path = current_path + [self.types[0]]
 
             for child in self.children:
@@ -86,7 +82,6 @@ class DataHierarchy:
     def __init__(self, root: HierarchyEntry):
         self.root = root
 
-        # Calculate depth
         def calculate_depth(entry: HierarchyEntry) -> int:
             if not entry.children:
                 return 1
@@ -114,9 +109,6 @@ DEFAULT_HIERARCHY: DataHierarchy = DataHierarchy(
             HierarchyEntry(
                 types=["SensitiveData"],
                 children=[
-                    # precise geolocation is sensitive personal information under the CCPA/CPRA (within a
-                    # 1,850-foot radius) and sensitive data under most other US state laws; coarse location
-                    # (city, region, IP-based) stays under LocationData
                     HierarchyEntry(types=["PreciseGeolocation"], children=None),
                     HierarchyEntry(
                         types=["HealthData"],

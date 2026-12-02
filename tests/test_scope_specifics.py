@@ -76,7 +76,7 @@ class TestStructuredEntry:
 
 class TestLabelSchema:
     def test_scope_specifics_default_to_empty_for_old_schemas(self):
-        pytest.importorskip("datasets")  # the training package needs the training extras
+        pytest.importorskip("datasets")
         from privacy_policy_analyzer.training.data import LabelSchema
 
         assert LabelSchema.from_dict({}).scopeSpecifics == {}

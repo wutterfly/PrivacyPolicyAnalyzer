@@ -10,16 +10,14 @@ from privacy_policy_analyzer.shared.logging import get_logger
 
 logger = get_logger(__name__)
 
-# ---------------- Grade Boundaries ----------------
-
 
 @dataclass
 class GradeBoundaries:
-    class_a: float  # minimum value for class A
-    class_b: float  # minimum value for class B
-    class_c: float  # minimum value for class C
+    class_a: float
+    class_b: float
+    class_c: float
 
-    must_be_greater: bool  # if True, higher scores are better
+    must_be_greater: bool
 
     def get_grade(self, score: float) -> str:
         if self.must_be_greater:
@@ -62,8 +60,6 @@ DEFAULT_RETENTION_SPECIFICITY_BOUNDARIES = GradeBoundaries(
     class_c=17.63,
     must_be_greater=True,
 )
-
-# ---------------- Transparency Score ----------------
 
 
 def calculate_data_specificity(
@@ -160,13 +156,11 @@ def calculate_transparency(
     third_party_boundaries: GradeBoundaries,
     data_retention_boundaries: GradeBoundaries,
 ) -> TransparencyScore:
-    # Data Specificity
     data_specificity = calculate_data_specificity(
         summary.data_type.data_types, hierarchy
     )
     data_grade = data_boundaries.get_grade(data_specificity)
 
-    # Third-Party Specificity
     third_party_specificity = calculate_third_party_specificity(summary)
     third_party_grade = (
         third_party_boundaries.get_grade(third_party_specificity)
@@ -174,7 +168,6 @@ def calculate_transparency(
         else None
     )
 
-    # Retention Specificity
     retention_specificity = calculate_retention_specificity(summary)
     retention_grade = data_retention_boundaries.get_grade(retention_specificity)
 
@@ -187,8 +180,6 @@ def calculate_transparency(
         retention_specificity_grade=retention_grade,
     )
 
-
-# ---------------- Coverage Score ----------------
 
 COVERAGE_MAX_SCORE: int = 17
 
@@ -218,23 +209,18 @@ class CoverageScore:
 
 
 def calculate_coverage_score(summary: SummaryReport) -> CoverageScore:
-    # Security & Privacy
     sec_transmission = summary.security_privacy.transmission
     sec_physical = summary.security_privacy.physical
     sec_organizational = summary.security_privacy.organizational
     sec_technical = summary.security_privacy.technical > 0
     sec_contract = summary.security_privacy.contractual > 0
 
-    # Children Mentioned
     children_mentioned = summary.audience.children
 
-    # Third Party Official
     third_party_official = summary.third_party.official > 0
 
-    # Merger
     selling_merger = summary.selling.merger_acquisition
 
-    # User Rights
     user_right_access = summary.user_rights.access
     user_right_deletion = summary.user_rights.deletion
     user_right_rectification = summary.user_rights.rectification
@@ -245,7 +231,6 @@ def calculate_coverage_score(summary: SummaryReport) -> CoverageScore:
     user_right_complaint = summary.user_rights.complain
     user_right_no_discrimination = summary.user_rights.no_discrimination
 
-    # Adjust max score if no_discrimination is None
     max_score = (
         COVERAGE_MAX_SCORE - 1
         if user_right_no_discrimination is None
@@ -296,8 +281,6 @@ def calculate_coverage_score(summary: SummaryReport) -> CoverageScore:
     )
 
 
-# ---------------- Meta Score ----------------
-
 META_MAX_SCORE: int = 6
 
 
@@ -315,13 +298,11 @@ class MetaScore:
 
 
 def calculate_meta_score(summary: SummaryReport) -> MetaScore:
-    # Contact aspects
     phone = summary.contact.phone
     email = summary.contact.email
     address = summary.contact.address
     website = summary.contact.website
 
-    # Policy aspects
     date = summary.policy.date is not None
     officer = summary.policy.data_protection_officer
 
@@ -343,9 +324,6 @@ def calculate_meta_score(summary: SummaryReport) -> MetaScore:
         policy_officer=officer,
         final_score=(total / META_MAX_SCORE) * 100,
     )
-
-
-# ---------------- Score Report ----------------
 
 
 @dataclass

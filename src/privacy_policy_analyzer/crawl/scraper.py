@@ -109,13 +109,11 @@ class WebScraper:
             case _:
                 assert False, f"Unsupported language setting: {language_setting}"
 
-        # Create context that doesn't verify certificates
         ctx = ssl.create_default_context()
         ctx.check_hostname = False
         ctx.verify_mode = ssl.CERT_NONE
         cookie_jar = CookieJar()
 
-        # Create opener with cookie and SSL handling
         self.opener = request.build_opener(
             request.HTTPSHandler(context=ctx),
             request.HTTPCookieProcessor(cookie_jar),
@@ -127,13 +125,11 @@ class WebScraper:
         """
         soup = BeautifulSoup(html, "html5lib")
 
-        # Get text content (excluding script and style tags)
         for script in soup(["script", "style", "noscript"]):
             script.decompose()
 
         body_text = soup.get_text(strip=False)
 
-        # Check heuristics
         text_length_ok = len(body_text) >= self.min_content_length
 
         if javascript_check and "javascript" in body_text.lower():
@@ -147,10 +143,8 @@ class WebScraper:
         html = html.replace("&nbsp;", " ")
         html = html.replace("\xa0", " ")
 
-        # replace multiple spaces with single space
         html = re.sub(r"\s+", " ", html)
 
-        # replace \n with space
         html = html.replace("\n", " ")
 
         return html
@@ -166,7 +160,6 @@ class WebScraper:
                 "script",
                 "style",
                 "link",
-                # "header",
                 "footer",
                 "nav",
                 "button",
@@ -179,7 +172,6 @@ class WebScraper:
 
         min_len = self.min_content_length
 
-        # check for <main> tag first
         content = soup.find("main")
         if content:
             logger.debug("Checking <main> as main content area")
@@ -187,16 +179,13 @@ class WebScraper:
                 logger.debug("Using <main> as main content area")
                 return content
 
-        # check for role="main"
         content = soup.find(attrs={"role": "main"})
         if content:
             logger.debug("Checking role='main' as main content area")
-            # check if it has substantial content
             if len(content.get_text(strip=True)) >= min_len:
                 logger.debug("Using role='main' as main content area")
                 return content
 
-        # check for id containing "main"
         content = soup.find(id=re.compile(r"^main$", re.IGNORECASE))
         if content:
             logger.debug("Checking id='main' as main content area")
@@ -204,7 +193,6 @@ class WebScraper:
                 logger.debug("Using id='main' as main content area")
                 return content
 
-        # check for <article> tag
         content = soup.find("article")
         if content:
             logger.debug("Checking <article> as main content area")
@@ -234,7 +222,6 @@ class WebScraper:
         encoding = res.headers.get("Content-Encoding", "").lower()
         data = res.read()
 
-        # check for PDF
         if res.headers.get("Content-Type", "").lower() == "application/pdf":
             logger.warning(
                 "PDF content detected, skipping HTML parsing for url=%s", url
@@ -262,16 +249,9 @@ class WebScraper:
     ) -> str | None:
         """
         Scrape using Playwright (JavaScript execution).
-
-        Args:
-            url: The URL to scrape.
-            headless: Whether to run the browser in headless mode.
-            cancel_event: Optional event to signal cancellation. If set, the method
-                will abort early and clean up resources.
         """
         try:
             with sync_playwright() as p:
-                # Check for cancellation before launching browser
                 if cancel_event is not None and cancel_event.is_set():
                     logger.debug(
                         "Playwright scrape cancelled before browser launch for url=%s headless=%s",
@@ -284,7 +264,6 @@ class WebScraper:
                 context = browser.new_context(locale=self.language_setting)
 
                 try:
-                    # Check for cancellation after browser launch
                     if cancel_event is not None and cancel_event.is_set():
                         logger.debug(
                             "Playwright scrape cancelled after browser launch for url=%s headless=%s",
@@ -296,14 +275,12 @@ class WebScraper:
                     page = context.new_page()
 
                     try:
-                        # Navigate and wait for network to be idle
                         page.goto(
                             url,
                             wait_until="domcontentloaded",
                             timeout=self.playwright_timeout,
                         )
 
-                        # Check for cancellation after page load
                         if cancel_event is not None and cancel_event.is_set():
                             logger.debug(
                                 "Playwright scrape cancelled after page load for url=%s headless=%s",
@@ -312,9 +289,8 @@ class WebScraper:
                             )
                             return None
 
-                        # Additional wait for lazy-loaded content with cancellation checks
                         if self.playwright_wait_after_load > 0:
-                            wait_interval = 0.5  # Check every 0.5 seconds
+                            wait_interval = 0.5
                             elapsed = 0.0
                             while elapsed < self.playwright_wait_after_load:
                                 if cancel_event is not None and cancel_event.is_set():
@@ -331,7 +307,6 @@ class WebScraper:
                                 time.sleep(sleep_time)
                                 elapsed += sleep_time
 
-                        # Final cancellation check before extracting content
                         if cancel_event is not None and cancel_event.is_set():
                             logger.debug(
                                 "Playwright scrape cancelled before content extraction for url=%s headless=%s",
@@ -342,7 +317,6 @@ class WebScraper:
 
                         html = page.content()
 
-                        # Verify we got actual content
                         if self._is_content_sufficient(html, javascript_check=False):
                             return html
                         else:
@@ -367,7 +341,6 @@ class WebScraper:
             return None
 
     def scrape(self, url: str) -> Tag:
-        # Try simple request first (fast path)
         html = self._scrape_simple(url)
         logger.debug("Simple scrape returned HTML=%s for url=%s", html is not None, url)
 
@@ -377,7 +350,6 @@ class WebScraper:
                 return main_content
             logger.debug("Main content not found in simple scrape for url=%s", url)
 
-        # Fallback: run both Playwright modes in parallel, use first success
         html = self._scrape_playwright_parallel(url)
 
         if html is not None:
@@ -402,7 +374,6 @@ class WebScraper:
             ("non-headless", False),
         ]
 
-        # Shared cancellation event to signal other threads to stop
         cancel_event = threading.Event()
 
         with ThreadPoolExecutor(max_workers=2) as executor:
@@ -421,9 +392,7 @@ class WebScraper:
                         logger.debug(
                             "Playwright (%s) scrape succeeded for url=%s", mode, url
                         )
-                        # Signal cancellation to remaining threads
                         cancel_event.set()
-                        # Cancel futures that haven't started yet
                         for f in future_to_mode:
                             f.cancel()
                         return result

@@ -19,7 +19,6 @@ from privacy_policy_analyzer.shared.annotation import (
 @dataclass
 class SkipRule:
     topic: str
-    # If None, skip the entire topic; if specified, skip only these contents within the topic
     contents: list[str] | None = None
 
 
@@ -42,29 +41,19 @@ class LabelFloors:
 
 @dataclass(frozen=True)
 class PropagationGate:
-    """Makes header propagation conditional on the receiving entry's own scores.
-
-    A label carried by a header is only propagated to an entry if the entry
-    already has that label, or if the entry's model score for it is at least
-    the label's floor. Floors of 0 let everything through (a score missing
-    for a label counts as 0, so with a floor above 0 an entry without scores
-    inherits nothing).
-    """
+    """Makes header propagation conditional on the receiving entry's own scores."""
 
     scopes: LabelFloors = field(default_factory=LabelFloors)
     topics: LabelFloors = field(default_factory=LabelFloors)
-    # content floors per topic, as each topic has its own content model
     contents: dict[str, LabelFloors] = field(default_factory=dict)
     default_contents: LabelFloors = field(default_factory=LabelFloors)
 
 
 def filter_src(src: StructuredEntry, skip_rules: list[SkipRule]) -> StructuredEntry:
-    # Build a lookup from topic -> set of contents to skip (or None to skip entire topic)
     skip_map: dict[str, set[str] | None] = {}
     for rule in skip_rules:
         existing = skip_map.get(rule.topic)
         if existing is not None:
-            # Topic already has partial skip rules — extend the contents set
             existing.add(*rule.contents or [])
         else:
             skip_map[rule.topic] = set(rule.contents) if rule.contents else None
@@ -72,14 +61,11 @@ def filter_src(src: StructuredEntry, skip_rules: list[SkipRule]) -> StructuredEn
     filtered_topics = []
     for tpc in src.topics:
         if tpc.topic not in skip_map:
-            # Topic not in skip rules — keep as-is
             filtered_topics.append(tpc)
             continue
         skipped_contents = skip_map[tpc.topic]
         if skipped_contents is None:
-            # Entire topic is skipped
             continue
-        # Topic is partially skipped — filter out specified contents
         filtered_contents = [
             cnt for cnt in tpc.contents if cnt.content not in skipped_contents
         ]
@@ -101,15 +87,11 @@ def merge_entries(
     src: StructuredEntry,
     skips: list[SkipRule] | None = None,
 ) -> StructuredEntry:
-    # Apply skip rules to src before merging
     if skips:
         src = filter_src(src, skips)
 
-    # Merge scopes as a flat deduplicated list of strings
     merged_scopes = list(set(dst.scopes + src.scopes))
 
-    # Build a dict keyed by topic string for O(1) lookups during merge.
-    # Deep-copy dst's topics and contents so the original dst is not mutated.
     merged_topics: dict[str, TopicAnnotation] = {
         tpc.topic: TopicAnnotation(
             topic=tpc.topic,
@@ -123,15 +105,12 @@ def merge_entries(
 
     for src_tpc in src.topics:
         if src_tpc.topic in merged_topics:
-            # Topic already exists in dst — merge contents
             dst_tpc = merged_topics[src_tpc.topic]
-            # Build a dict keyed by content string for O(1) lookups
             existing_contents: dict[str, ContentAnnotation] = {
                 cnt.content: cnt for cnt in dst_tpc.contents
             }
             for src_cnt in src_tpc.contents:
                 if src_cnt.content in existing_contents:
-                    # Content already exists — merge attributes, deduplicating
                     existing_contents[src_cnt.content].attributes = list(
                         set(
                             existing_contents[src_cnt.content].attributes
@@ -139,12 +118,10 @@ def merge_entries(
                         )
                     )
                 else:
-                    # New content — deep-copy to avoid mutating src
                     dst_tpc.contents.append(
                         ContentAnnotation(src_cnt.content, list(src_cnt.attributes))
                     )
         else:
-            # New topic — deep-copy the whole topic to avoid mutating src
             merged_topics[src_tpc.topic] = TopicAnnotation(
                 topic=src_tpc.topic,
                 contents=[
@@ -155,9 +132,6 @@ def merge_entries(
 
     merged_topic_list = list(merged_topics.values())
 
-    # Remove fallback entries ("Unspecified" for scopes, "Other" for topics and
-    # contents) at each level only when non-fallback alternatives exist, so the
-    # fallback is kept if it is the only value present
     if len(merged_scopes) > 1:
         merged_scopes = [c for c in merged_scopes if c != UNSPECIFIED_SCOPE]
     if len(merged_topic_list) > 1:
@@ -174,8 +148,7 @@ def merge_entries(
     )
 
 
-_MAX_HEADER_LEVEL = 6  # h1 - h6; headers outside this range are ignored
-# which active headers pass on their Scopes (see propagate_headers)
+_MAX_HEADER_LEVEL = 6
 SCOPE_HEADINGS = ("all", "nearest", "own")
 
 
@@ -187,23 +160,14 @@ def _merge_header_into(
     """In-place equivalent of `merge_entries` with a header as source, for
     header labels (`src_scopes`, `src_topics`) that have already been
     filtered with the skip rules (and gate).
-
-    Mutates `entry.scopes` and `entry.topics` in place (they may be the same
-    list objects as an underlying RawEntry's, which later classification
-    stages read). Everything taken from the header labels is copied, so no
-    mutable state is shared between the header and the entry. Returns the
-    scope names and topic names that were not on the entry before this
-    merge.
     """
     known_scopes = set(entry.scopes)
     known_topics = {tpc.topic for tpc in entry.topics}
 
-    # scopes: deduplicated union, "Unspecified" dropped when something else exists
     scopes = list(dict.fromkeys(entry.scopes + src_scopes))
     if len(scopes) > 1:
         scopes = [c for c in scopes if c != UNSPECIFIED_SCOPE]
 
-    # topics, keyed by name (insertion order = entry's topics, then new ones)
     topics: dict[str, TopicAnnotation] = {tpc.topic: tpc for tpc in entry.topics}
     for src_tpc in src_topics:
         dst_tpc = topics.get(src_tpc.topic)
@@ -249,7 +213,6 @@ _NO_SCORES = EntryScores()
 
 
 def _passes(entry_scores: dict[str, float], label: str, floors: LabelFloors) -> bool:
-    # a score that is missing counts as 0
     return entry_scores.get(label, 0.0) >= floors.get(label)
 
 
@@ -258,13 +221,7 @@ def _gate_header(
     header: StructuredEntry,
     gate: PropagationGate,
 ) -> tuple[list[str], list[TopicAnnotation], list[str], list[str], list[str]]:
-    """The part of a header's labels that `entry` may inherit under `gate`.
-
-    Returns (scopes, topics, blocked scopes, blocked topics, blocked
-    contents). A label the entry already has always passes, and a topic the
-    entry has passes regardless of its own score; its contents are then gated
-    one by one against the content scores of that topic (`entry.scores`).
-    """
+    """The part of a header's labels that `entry` may inherit under `gate`."""
     scores = entry.scores or _NO_SCORES
     blocked_scopes: list[str] = []
     blocked_topics: list[str] = []
@@ -328,36 +285,7 @@ def propagate_headers(
     topics: bool = True,
     contents: bool = True,
 ) -> dict[str, dict]:
-    """Propagate the labels of headers to the entries below them (in place).
-
-    Every non-header entry is merged with each header that is active at its
-    position: the nearest preceding header of each level h1-h6, as long as no
-    shallower header has come in between. Headers are merged shallowest first,
-    and never receive labels themselves. Labels excluded by `skips` are not
-    propagated.
-
-    With a `gate`, a label is only propagated to an entry that scored it high
-    enough itself (see `PropagationGate`), judged by the entry's `scores`
-    (an entry without scores inherits nothing under a floor above 0).
-    Without a gate, everything the header carries is propagated.
-
-    With `scopes_only_into_unspecified`, only entries whose own Scope is
-    `Unspecified` inherit Scopes; entries with a Scope of their own keep it.
-    `scope_headings` decides which active headers pass on their Scopes:
-    "all" of them, only the "nearest" one that has a Scope other than
-    `Unspecified`, or only the header of the entry's "own" section (the
-    deepest active one). Topics are merged from all active headers.
-    With `topics=False`, headers pass on no topics (and so no contents).
-    With `contents=False`, headers pass on their topics but not the contents
-    of these topics, so the content models decide the contents of an
-    inherited topic.
-
-    Single pass over `entries` with a stack of active headers, each filtered
-    with `skips` once when it is pushed.
-
-    Returns counts of the labels that were added, and with a gate also of
-    those that were blocked, under "blocked".
-    """
+    """Propagate the labels of headers to the entries below them (in place)."""
     if scope_headings not in SCOPE_HEADINGS:
         raise ValueError(
             f"scope_headings must be one of {SCOPE_HEADINGS}, got {scope_headings!r}"
@@ -368,7 +296,6 @@ def propagate_headers(
     blocked_topics = Counter()
     blocked_contents = Counter()
 
-    # (level, skip-filtered header), strictly increasing in level
     active: list[tuple[int, StructuredEntry]] = []
 
     for entry in entries:
@@ -376,14 +303,12 @@ def propagate_headers(
             level = entry.structure.level
             if level > _MAX_HEADER_LEVEL:
                 continue
-            # a header closes every active header at its level or deeper
             while active and active[-1][0] >= level:
                 active.pop()
             if level >= 1:
                 active.append((level, filter_src(entry, skips) if skips else entry))
             continue
 
-        # decided on the entry's own Scopes, before any header is merged in
         takes_scopes = (
             not scopes_only_into_unspecified or entry.scopes == [UNSPECIFIED_SCOPE]
         )
@@ -487,41 +412,32 @@ def combine_table_rows(entries: list[StructuredEntry]) -> list[StructuredEntry]:
 
     for entry in entries:
         if isinstance(entry.structure, TableCell):
-            # check if buffer is not empty
             if table_row_buffer:
                 last_entry = table_row_buffer[-1]
                 assert isinstance(last_entry.structure, TableCell)
 
-                # check if current entry belongs to the same table and row
                 if (
                     last_entry.structure.table_id == entry.structure.table_id
                     and last_entry.structure.row_id == entry.structure.row_id
                 ):
                     table_row_buffer.append(entry)
                 else:
-                    # combine buffered table row entries
                     combined_entry = combine_buffer(table_row_buffer)
                     combined_entries.append(combined_entry)
 
-                    # reset buffer and add current entry
                     table_row_buffer = [entry]
 
-            # if buffer is empty, add current entry
             else:
                 table_row_buffer.append(entry)
-        # if current entry is not a table cell
         else:
             if table_row_buffer:
-                # combine buffered table row entries
                 combined_entry = combine_buffer(table_row_buffer)
                 combined_entries.append(combined_entry)
 
-                # reset buffer
                 table_row_buffer = []
 
             combined_entries.append(entry)
 
-    # Flush any remaining buffered table row entries
     if table_row_buffer:
         combined_entries.append(combine_buffer(table_row_buffer))
 
@@ -531,12 +447,7 @@ def combine_table_rows(entries: list[StructuredEntry]) -> list[StructuredEntry]:
 def smooth_scope(
     entries: list[StructuredEntry], exclude: Iterable[str] = ()
 ) -> dict[str, int]:
-    """Give an Unspecified entry the Scopes its neighbours share (in place).
-
-    Runs left to right, so an entry filled in this way counts as a neighbour
-    of the next one. Scopes in `exclude` are never passed on; an entry whose
-    neighbours share only excluded Scopes stays Unspecified.
-    """
+    """Give an Unspecified entry the Scopes its neighbours share (in place)."""
     if len(entries) < 3:
         return {}
 
@@ -558,7 +469,6 @@ def smooth_scope(
 
     smooth_stats = dict(added_scopes)
 
-    # remove the Unspecified scope if it was added
     if UNSPECIFIED_SCOPE in smooth_stats:
         del smooth_stats[UNSPECIFIED_SCOPE]
 

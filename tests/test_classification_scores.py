@@ -57,7 +57,7 @@ def test_scope_scores_are_kept_for_every_label_not_only_those_above_threshold(
 
     classify_scope(
         [entry],
-        ModelConfig("m", {"App": 0.1}),  # App passes with its own lower threshold
+        ModelConfig("m", {"App": 0.1}),
         prefer_onnx=False,
         cached=False,
     )
@@ -93,7 +93,6 @@ def test_content_scores_are_kept_per_topic_for_entries_that_have_the_topic(
 
     assert with_topic.scores.contents == {"Sharing": {"DataType": 0.9, "Country": 0.2}}
     assert [c.content for c in with_topic.topics[0].contents] == ["DataType"]
-    # the Sharing model never ran on the other entry
     assert without_topic.scores.contents == {}
 
 

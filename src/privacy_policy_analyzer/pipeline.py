@@ -136,14 +136,6 @@ class Pipeline:
     """
     A pipeline for analyzing privacy policies.
     Combines crawling and information extraction.
-
-    Holds one PipelineConfiguration per supported language, so the correct
-    one can be selected per document - either from an explicitly given
-    language, or one auto-detected from the document's content.
-
-    Raises ModelLoadError on construction if `cache_load_models` is True and
-    any configured model cannot be loaded (e.g. an invalid or unreachable
-    HuggingFace repo).
     """
 
     configs: dict[Language, PipelineConfiguration]
@@ -163,18 +155,6 @@ class Pipeline:
         """
         A pipeline for analyzing privacy policies.
         Combines crawling and information extraction.
-
-        Holds one PipelineConfiguration per supported language, so the correct
-        one can be selected per document - either from an explicitly given
-        language, or one auto-detected from the document's content.
-
-        If `prefer_onnx` is True, an ONNX version of each model is tried
-        first (requires the `optimum` extra); if none is found for a given
-        model, that model silently falls back to its regular PyTorch weights.
-
-        Raises ModelLoadError on construction if `cache_load_models` is True and
-        any configured model cannot be loaded (e.g. an invalid or unreachable
-        HuggingFace repo).
         """
         self.configs = configs
         self.prefer_onnx = prefer_onnx
@@ -222,8 +202,6 @@ class Pipeline:
 
         logger.info("Extracting information from policy=%s", policy.name)
 
-        # classify scopes/topics first, then propagate headers, so content
-        # classification below can see topics inherited from parent headers
         error = classify_scopes_and_topics(
             entries=mapping.raw_entries,
             model_config=config.model_configs,
@@ -233,13 +211,7 @@ class Pipeline:
         if error is not None:
             return error
 
-        # entries stays a live view over mapping.raw_entries - propagate_headers
-        # mutates scopes/topics in place, so later stages operating on
-        # mapping.raw_entries see the propagated results
         entries = mapping.build_structured_entries()
-        # with a gate, headers only pass labels on to sentences that scored
-        # them high enough themselves (entry.scores, filled in by the
-        # classifiers); without propagation, nothing is passed on at all
         propagation = config.propagation
         gate = propagation.build_gate(config.model_configs)
         if propagation.enabled:
@@ -263,9 +235,6 @@ class Pipeline:
         if error is not None:
             return error
 
-        # propagate again so contents just classified above also inherit
-        # down from their parent headers (only if headers pass on contents;
-        # otherwise the content models alone decide the contents)
         if propagation.enabled and propagation.topics and propagation.contents:
             propagate_content_stats = propagate_headers(
                 entries,
@@ -295,7 +264,6 @@ class Pipeline:
 
         entries = combine_table_rows(entries)
         smoothing_stats = smooth_scope(entries, exclude=config.smoothing.exclude_scopes)
-        # the scopes are final now, so the scope specifics can be extracted
         extract_scope_specifics(entries, config.pattern_configs.scope_specifics)
 
         return PolicyResult(
@@ -320,11 +288,7 @@ class Pipeline:
     def run_with_url(
         self, name: str, url: str, preferred_language: Language | None
     ) -> PolicyResult | CrawlError | UnsupportedLanguage | ModelLoadError:
-        """Run the pipeline with a URL to crawl the policy from.
-
-        If `preferred_language` is None, it is auto-detected from the
-        scraped content and the matching registered configuration is used.
-        """
+        """Run the pipeline with a URL to crawl the policy from."""
 
         logger.info(
             "Running pipeline for policy=%s preferred_language=%s",
@@ -348,10 +312,7 @@ class Pipeline:
     def run_with_html(
         self, name: str, source: str, language: Language | None, date: Date, html: str
     ) -> PolicyResult | UnsupportedLanguage | ModelLoadError:
-        """Run the pipeline with raw HTML content of a policy.
-
-        If `language` is None, it is auto-detected from the given HTML.
-        """
+        """Run the pipeline with raw HTML content of a policy."""
 
         logger.info(
             "Running pipeline for policy=%s language=%s",

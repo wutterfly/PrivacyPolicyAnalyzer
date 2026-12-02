@@ -4,18 +4,9 @@ import random
 
 import numpy as np
 
-# torch / transformers / datasets are imported inside the functions that need
-# them, so the data and split modules (and `--dry-run`) work without them.
-
 
 def set_global_seed(seed: int, deterministic: bool = False):
-    """Seed every random number generator the training touches.
-
-    With ``deterministic`` the GPU is also put into deterministic mode (slower).
-    Operations without a deterministic implementation only warn instead of
-    failing. Call this before CUDA is first used so the cuBLAS setting takes
-    effect.
-    """
+    """Seed every random number generator the training touches."""
     import torch
 
     os.environ["PYTHONHASHSEED"] = str(seed)
@@ -30,8 +21,6 @@ def set_global_seed(seed: int, deterministic: bool = False):
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
         torch.use_deterministic_algorithms(True, warn_only=True)
-        # the fused attention kernels have non-deterministic backward passes (and
-        # warn_only lets them through); the plain math kernel is deterministic
         torch.backends.cuda.enable_flash_sdp(False)
         torch.backends.cuda.enable_mem_efficient_sdp(False)
 
@@ -54,25 +43,21 @@ def get_optimal_precision(model_name: str):
 
     info = f"GPU: {device_name} (compute capability {major}.{minor})"
 
-    # DeBERTa-v3 models have known issues with fp16 on certain architectures, so we prioritize bf16 if available, otherwise fall back to fp32.
     is_deberta = any(m in model_name.lower() for m in DEBERTA_MODELS)
     if is_deberta:
         if major >= 8:
-            # bf16 is safe and efficient
             return {
                 "precision": {"bf16": True},
                 "optim": "adamw_bnb_8bit",
                 "info": f"{info} - DeBERTa-v3: BF16 (fp16 unstable for this arch)",
             }
         else:
-            # Volta/Turing: no bf16, must fall back to fp32
             return {
                 "precision": {},
                 "optim": "adamw_bnb_8bit",
                 "info": f"{info} - DeBERTa-v3: FP32 forced (fp16 broken, bf16 unavailable)",
             }
 
-    # Ampere and newer (A100, A10, RTX 30xx/40xx, etc.)
     if major >= 8:
         return {
             "precision": {"bf16": True},
@@ -80,7 +65,6 @@ def get_optimal_precision(model_name: str):
             "info": f"{info} - Using BF16 (better numeric stability) & AdamW with 8-bit state",
         }
 
-    # Volta and Turing (V100, T4, RTX 20xx, etc.)
     elif major >= 7:
         return {
             "precision": {"fp16": True},
@@ -88,7 +72,6 @@ def get_optimal_precision(model_name: str):
             "info": f"{info} - Using FP16 & AdamW with 32-bit state",
         }
 
-    # Pascal and older
     else:
         return {
             "precision": {},

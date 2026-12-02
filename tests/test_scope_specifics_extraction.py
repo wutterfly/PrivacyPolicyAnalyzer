@@ -43,7 +43,6 @@ class TestExtraction:
         assert run("Our camera records video.", ["Unspecified"]) == {}
 
     def test_only_the_selected_scope_is_searched(self):
-        # "camera" names a device, but the scope Device is not selected
         assert run("Our camera records video.", ["Communication"]) == {
             "Communication": []
         }
@@ -84,7 +83,7 @@ class TestExtraction:
             entry("The camera records video.", ["Unspecified"]),
             entry("Our devices.", ["Device"]),
         ]
-        smooth_scope(entries)  # the middle entry inherits Device from its neighbours
+        smooth_scope(entries)
         extract_scope_specifics(entries, EN)
         assert entries[1].scopes == ["Device"]
         assert entries[1].scope_specifics == {"Device": ["Camera"]}
@@ -112,7 +111,6 @@ class TestPatternGroup:
         assert set(german) == set(SCHEMA)
         for scope, values in SCHEMA.items():
             assert set(german[scope].patterns) == set(values), scope
-        # a German sentence still gets the required (empty) lists
         assert run("Unsere Kamera nimmt Videos auf.", ["Device"], german) == {
             "Device": []
         }

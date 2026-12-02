@@ -10,41 +10,37 @@ from privacy_policy_analyzer.shared.logging import get_logger
 logger = get_logger(__name__)
 
 TOPIC_COLOR_MAP = {
-    "Audience": "#e41a1c",  # Red
-    "Contact": "#377eb8",  # Blue
-    "Control": "#4daf4a",  # Green
-    "Deletion": "#984ea3",  # Purple
-    "LegalBasis": "#ff7f00",  # Orange
-    "Policy": "#a65628",  # Brown
-    "Processing": "#f781bf",  # Pink
-    "Purpose": "#00CED1",  # Dark Turquoise
-    "Retention": "#32CD32",  # Lime Green
-    "Selling": "#FF1493",  # Deep Pink
-    "Sharing": "#FF8C00",  # Dark Orange
-    "ThirdParty": "#8B008B",  # Dark Magenta
-    "UserRights": "#00FF7F",  # Spring Green
-    "Security/Privacy": "#DC143C",  # Crimson
+    "Audience": "#e41a1c",
+    "Contact": "#377eb8",
+    "Control": "#4daf4a",
+    "Deletion": "#984ea3",
+    "LegalBasis": "#ff7f00",
+    "Policy": "#a65628",
+    "Processing": "#f781bf",
+    "Purpose": "#00CED1",
+    "Retention": "#32CD32",
+    "Selling": "#FF1493",
+    "Sharing": "#FF8C00",
+    "ThirdParty": "#8B008B",
+    "UserRights": "#00FF7F",
+    "Security/Privacy": "#DC143C",
 }
 
 
 def generate_topic_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
     """Generate a topic map visualization from structured entries."""
 
-    # Filter to only items with text
     data = [item for item in data if item.text.strip()]
 
-    # Get all unique topics (excluding 'Other')
     topic_counts = defaultdict(int)
     for item in data:
         for topic in item.topics:
             if topic.topic != "Other":
                 topic_counts[topic.topic] += 1
 
-    # Keep only topics that appear at least 10 times (reduce clutter)
     significant_topics = {topic for topic, count in topic_counts.items() if count >= 5}
     all_topics = sorted(list(significant_topics))
 
-    # Map topics to colors
     topic_colors = {}
     fallback_colors = ["#999999", "#666666", "#CCCCCC", "#555555"]
     fallback_idx = 0
@@ -53,20 +49,16 @@ def generate_topic_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
         if topic in TOPIC_COLOR_MAP:
             topic_colors[topic] = TOPIC_COLOR_MAP[topic]
         else:
-            # Unknown topic - use fallback color
             topic_colors[topic] = fallback_colors[fallback_idx % len(fallback_colors)]
             fallback_idx += 1
             logger.warning("Unknown topic using fallback color: topic=%s", topic)
 
-    # Create the visualization - thinner width
     fig, ax = plt.subplots(figsize=(8, 12))
 
-    # Group items into chunks for better readability
-    chunk_size = 5  # Each bar represents X items
+    chunk_size = 5
     chunks = []
     for i in range(0, len(data), chunk_size):
         chunk = data[i : i + chunk_size]
-        # Count topics in this chunk
         chunk_topics = defaultdict(int)
         for item in chunk:
             item_topics = [
@@ -76,7 +68,6 @@ def generate_topic_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
                 chunk_topics[topic] += 1
         chunks.append(chunk_topics)
 
-    # Draw chunked bars
     y_position = len(chunks)
     bar_height = 1
 
@@ -111,7 +102,6 @@ def generate_topic_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
 
         y_position -= bar_height
 
-    # Create legend with counts - place below the chart in 4 columns
     legend_patches = [
         mpatches.Patch(
             color=topic_colors[topic], label=f"{topic} ({topic_counts[topic]})"
@@ -129,7 +119,6 @@ def generate_topic_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
         title_fontsize=10,
     )
 
-    # Styling
     ax.set_xlim(0, 1)
     ax.set_ylim(0, len(chunks))
     ax.set_xlabel("Topic Distribution", fontsize=12, fontweight="bold")
@@ -142,7 +131,6 @@ def generate_topic_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
     )
     ax.set_xticks([])
 
-    # Add position markers
     positions = [
         0,
         len(chunks) // 4,
@@ -154,7 +142,6 @@ def generate_topic_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
     ax.set_yticks(positions)
     ax.set_yticklabels(labels, fontsize=10)
 
-    # Add subtle grid
     ax.grid(axis="y", alpha=0.2, linestyle="--")
 
     buf = BytesIO()
@@ -167,40 +154,36 @@ def generate_topic_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
 
 
 SCOPE_COLOR_MAP = {
-    "Website": "#1f77b4",  # Blue
-    "App": "#ff7f0e",  # Orange
-    "Device": "#2ca02c",  # Green
-    "Store": "#d62728",  # Red
-    "BackendService": "#9467bd",  # Purple
-    "Recruitment": "#8c564b",  # Brown
-    "Communication": "#e377c2",  # Pink
-    "Account": "#7f7f7f",  # Gray
-    "Services": "#bcbd22",  # Yellow-green
-    "Event/Program": "#17becf",  # Cyan
-    "Unspecified": "#aec7e8",  # Light blue
+    "Website": "#1f77b4",
+    "App": "#ff7f0e",
+    "Device": "#2ca02c",
+    "Store": "#d62728",
+    "BackendService": "#9467bd",
+    "Recruitment": "#8c564b",
+    "Communication": "#e377c2",
+    "Account": "#7f7f7f",
+    "Services": "#bcbd22",
+    "Event/Program": "#17becf",
+    "Unspecified": "#aec7e8",
 }
 
 
 def generate_scope_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
     """Generate a scope map visualization from structured entries."""
 
-    # Filter to only items with text
     data = [item for item in data if item.text.strip()]
 
-    # Get all unique scopes (excluding 'Unspecified')
     scope_counts = defaultdict(int)
     for item in data:
         for scope in item.scopes:
             if scope != "Unspecified":
                 scope_counts[scope] += 1
 
-    # Keep only scopes that appear at least 5 times (reduce clutter)
     significant_scopes = {
         scope for scope, count in scope_counts.items() if count >= 5
     }
     all_scopes = sorted(list(significant_scopes))
 
-    # Map scopes to colors
     scope_colors = {}
     fallback_colors = ["#999999", "#666666", "#CCCCCC", "#555555"]
     fallback_idx = 0
@@ -209,22 +192,18 @@ def generate_scope_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
         if scope in SCOPE_COLOR_MAP:
             scope_colors[scope] = SCOPE_COLOR_MAP[scope]
         else:
-            # Unknown scope - use fallback color
             scope_colors[scope] = fallback_colors[
                 fallback_idx % len(fallback_colors)
             ]
             fallback_idx += 1
             logger.warning("Unknown scope using fallback color: scope=%s", scope)
 
-    # Create the visualization - thinner width
     fig, ax = plt.subplots(figsize=(8, 12))
 
-    # Group items into chunks for better readability
-    chunk_size = 5  # Each bar represents X items
+    chunk_size = 5
     chunks = []
     for i in range(0, len(data), chunk_size):
         chunk = data[i : i + chunk_size]
-        # Count scopes in this chunk
         chunk_scopes = defaultdict(int)
         for item in chunk:
             item_scopes = [c for c in item.scopes if c in significant_scopes]
@@ -232,7 +211,6 @@ def generate_scope_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
                 chunk_scopes[scope] += 1
         chunks.append(chunk_scopes)
 
-    # Draw chunked bars
     y_position = len(chunks)
     bar_height = 1
 
@@ -267,7 +245,6 @@ def generate_scope_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
 
         y_position -= bar_height
 
-    # Create legend with counts - place below the chart in 4 columns
     legend_patches = [
         mpatches.Patch(
             color=scope_colors[scope],
@@ -286,7 +263,6 @@ def generate_scope_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
         title_fontsize=10,
     )
 
-    # Styling
     ax.set_xlim(0, 1)
     ax.set_ylim(0, len(chunks))
     ax.set_xlabel("Scope Distribution", fontsize=12, fontweight="bold")
@@ -299,7 +275,6 @@ def generate_scope_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
     )
     ax.set_xticks([])
 
-    # Add position markers
     positions = [
         0,
         len(chunks) // 4,
@@ -311,7 +286,6 @@ def generate_scope_map(data: list[StructuredEntry], dpi: int = 300) -> bytes:
     ax.set_yticks(positions)
     ax.set_yticklabels(labels, fontsize=10)
 
-    # Add subtle grid
     ax.grid(axis="y", alpha=0.2, linestyle="--")
 
     buf = BytesIO()

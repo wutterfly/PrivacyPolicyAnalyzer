@@ -105,7 +105,6 @@ def harmonize_structured_content(
                 row_id += 1
                 columns: list[tuple[str, str]] = []
 
-                #
                 row_name = None
                 skip = 0
                 if row.cells and row.cells[0].is_header:

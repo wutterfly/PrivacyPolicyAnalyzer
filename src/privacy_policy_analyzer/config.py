@@ -41,37 +41,7 @@ from privacy_policy_analyzer.patterns.en import (
 
 @dataclass(frozen=True)
 class PropagationConfig:
-    """How strictly header propagation is gated.
-
-    With `enabled=False`, headers do not propagate anything.
-
-    Otherwise a label that a heading carries is only propagated to a sentence
-    if the sentence's own model score for that label is at least
-
-        max(min_score, floor_ratio * threshold of that label)
-
-    where `floor_ratio` is the one of the label's kind (scope, topic or
-    content) and the threshold is the one used for classification. A ratio of
-    0.5 lets a sentence inherit a label it nearly reached on its own, and
-    keeps clearly unrelated sentences from picking it up. Sentences that
-    already have a label are not affected.
-
-    All ratios at 0 mean there is no gate: every label a heading carries is
-    propagated to all sentences below it (within the limits below).
-
-    `scopes_only_into_unspecified` lets only sentences whose own Scope is
-    `Unspecified` inherit Scopes, and `scope_headings` decides from which
-    headings: "own" (the heading of the sentence's own section), "nearest"
-    (the nearest heading above that has a Scope), or "all". `topics=False`
-    stops headings from passing on topics, and `contents=False` lets them
-    pass on topics but not their contents, which the content models then
-    decide. The defaults follow the in-context evaluation of the added
-    labels (Section 6.4 of the paper): Scopes that Unspecified sentences
-    inherit from the heading of their own section were correct in 0.78 of
-    the judged cases, those from headings further up in 0.57, while Scopes
-    added to sentences with a Scope of their own, inherited topics (also
-    under a strict gate), and inherited contents were mostly wrong.
-    """
+    """How strictly header propagation is gated."""
 
     enabled: bool = True
     scopes_only_into_unspecified: bool = True
@@ -140,15 +110,7 @@ class PropagationConfig:
 
 @dataclass(frozen=True)
 class SmoothingConfig:
-    """Which Scopes Scope smoothing may pass on.
-
-    Smoothing gives an Unspecified sentence the Scopes that the sentences
-    before and after it share, except those in `exclude_scopes`. Services is
-    excluded by default: in the in-context evaluation (Section 6.4 of the
-    paper), Services added by smoothing were correct in only 0.41 of the
-    judged cases, as general sentences often stand between two sentences
-    about the services, while the other Scopes were mostly correct.
-    """
+    """Which Scopes Scope smoothing may pass on."""
 
     exclude_scopes: tuple[str, ...] = ("Services",)
 
@@ -157,10 +119,6 @@ class SmoothingConfig:
 class PipelineConfiguration:
     """Bundles all language-dependent and model configuration needed to run
     the Pipeline for a single language.
-
-    To support another language, add a DEFAULT_<LANG>_CONFIGURATION below
-    (with language-specific pattern configs, and model configs once trained)
-    and register it in DEFAULT_CONFIGURATIONS.
     """
 
     language: Language
@@ -181,7 +139,6 @@ class PipelineConfiguration:
     smoothing: SmoothingConfig = field(default_factory=SmoothingConfig)
 
 
-# common domain endings the NER model mistakenly tags as "ORG"
 COMMON_DOMAIN_ENDINGS: list[str] = [
     "com",
     "org",
@@ -209,11 +166,6 @@ COMMON_ORG_EXCLUDED_TERMS: list[str] = [
 ]
 
 
-# --------- EN defaults ---------
-
-# Best model per task of the by-policy training run of 2026-11-23 (selected by test
-# macro-F1, see privpolicydata/scripts/upload.py). No label overrides the default
-# threshold of 0.5, the threshold the models were evaluated at.
 EN_DEFAULT_MODEL_CONFIGS: ModelConfigs = ModelConfigs(
     scope=ModelConfig(
         model_name="Wravn/PrivaScope-scope",
@@ -296,8 +248,6 @@ EN_DEFAULT_CONFIGURATION: PipelineConfiguration = PipelineConfiguration(
     language=Language.EN,
     model_configs=EN_DEFAULT_MODEL_CONFIGS,
     ner_model_config=EN_DEFAULT_NER_MODEL_CONFIGS,
-    # company names come from the regex list (pattern_configs.company), like all other
-    # attributes; the NER model has not been evaluated
     use_ner_for_company=False,
     splitter_configs=EN_SPLITTER_CONFIG,
     pattern_configs=EN_PATTERN_CONFIG,
@@ -308,8 +258,6 @@ EN_DEFAULT_CONFIGURATION: PipelineConfiguration = PipelineConfiguration(
     url_pattern_config=DEFAULT_URL_PATTERN_CONFIG,
 )
 
-
-# --------- DE defaults ---------
 
 DE_DEFAULT_MODEL_CONFIGS: ModelConfigs = ModelConfigs(
     scope=ModelConfig(
@@ -555,8 +503,6 @@ DE_DEFAULT_CONFIGURATION: PipelineConfiguration = PipelineConfiguration(
     url_pattern_config=DEFAULT_URL_PATTERN_CONFIG,
 )
 
-
-# --------- Default configurations ---------
 
 DEFAULT_CONFIGURATIONS: dict[Language, PipelineConfiguration] = {
     Language.EN: EN_DEFAULT_CONFIGURATION,

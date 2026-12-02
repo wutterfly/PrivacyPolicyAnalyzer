@@ -84,7 +84,7 @@ def test_floor_is_ratio_times_the_threshold_of_the_label():
 def test_labels_without_a_threshold_use_the_default_threshold():
     gate = PropagationConfig(scope_floor_ratio=0.5).build_gate(make_model_configs())
     assert gate is not None
-    assert gate.scopes.get("Website") == pytest.approx(0.25)  # 0.5 * 0.5
+    assert gate.scopes.get("Website") == pytest.approx(0.25)
 
 
 def test_ratios_apply_per_kind_of_label():
@@ -103,7 +103,7 @@ def test_min_score_is_a_lower_bound_for_the_floor():
     )
     assert gate is not None
     assert gate.topics.get("Sharing") == pytest.approx(0.3)
-    assert gate.topics.get("Contact") == pytest.approx(0.2)  # 0.05 raised to 0.2
+    assert gate.topics.get("Contact") == pytest.approx(0.2)
 
 
 def test_content_floors_come_from_the_model_of_the_topic():

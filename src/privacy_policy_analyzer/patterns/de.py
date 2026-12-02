@@ -6,7 +6,6 @@ from privacy_policy_analyzer.analysis.attributes import (
 )
 from privacy_policy_analyzer.crawl.splitter import SplitterPattern
 
-# ------------------------------------------------------------------------------------------
 
 DE_SPLITTER_CONFIG: SplitterPattern = SplitterPattern.from_parts(
     replace_words=[
@@ -93,7 +92,6 @@ DE_SPLITTER_CONFIG: SplitterPattern = SplitterPattern.from_parts(
 )
 """ German language splitter configuration. """
 
-# ------------------------------------------------------------------------------------------
 
 DE_PATTERN_CONFIG: AttributePatterns = AttributePatterns(
     data_type=AttributePattern.from_dict(
@@ -498,8 +496,6 @@ DE_PATTERN_CONFIG: AttributePatterns = AttributePatterns(
                 "geogra(ph|f)ische[rn]? (Standort|Lage)",
                 "Geolokalisierung",
             ],
-            # genauer Standort: ausdrücklich genau / präzise, GPS oder Breiten- und Längengrad;
-            # nicht ungefährer, IP-basierter oder Stadt-/Regionsstandort (bleibt LocationData)
             "PreciseGeolocation": [
                 "(?<!un)(?:genaue|präzise|exakte)[nmrs]?\\s+(?:oder\\s+ungefähre[nmrs]?\\s+)?(?:geografische[nmrs]?\\s+)?(?:Standort|Position|Geolokalisierung|Lage|Aufenthaltsort)",
                 "(?:Standort|Position)\\s+(?:genau|präzise|exakt)\\b",
@@ -990,7 +986,7 @@ DE_PATTERN_CONFIG: AttributePatterns = AttributePatterns(
             ],
             "OrderNumber": ["Bestellnummer"],
             "InvoiceData": [
-                "(?<!Ab)Rechnungs(-.{0,27})?(daten|informationen|details|datensätze)",  # Abrechnungs.. -> BillingData
+                "(?<!Ab)Rechnungs(-.{0,27})?(daten|informationen|details|datensätze)",
                 "Buchungs(-.{0,27})?beleg",
             ],
             "PurchaseDate": ["Kauf(-.{0,27})?datum", "Datum.{0,30}Kauf"],
@@ -2629,7 +2625,7 @@ DE_PATTERN_CONFIG: AttributePatterns = AttributePatterns(
             "AuthorizedAgent": [
                 "bevollmächtigte[rn]? Vertreter",
                 "Ihr Vertreter",
-                "(?<!von Ihnen) (autorisiert|bevollmächtigt).{0,48}(Person|Vertreter|Partei|Bevollmächtigter?)",  # von Ihnen... -> DesignatedPerson
+                "(?<!von Ihnen) (autorisiert|bevollmächtigt).{0,48}(Person|Vertreter|Partei|Bevollmächtigter?)",
             ],
             "DesignatedPerson": [
                 "(?<=von Ihnen) (autorisiert|bevollmächtigt).{0,48}(Person|Vertreter|Partei|Bevollmächtigter?)",
@@ -2765,7 +2761,6 @@ DE_PATTERN_CONFIG: AttributePatterns = AttributePatterns(
 )
 """ German language attribute patterns. """
 
-# ------------------------------------------------------------------------------------------
 
 DE_DURATION_PATTERN_CONFIG: DurationPattern = DurationPattern(
     unit=AttributePattern.from_dict(
@@ -2814,7 +2809,6 @@ DE_DURATION_PATTERN_CONFIG: DurationPattern = DurationPattern(
 )
 """ German language duration patterns. """
 
-# ------------------------------------------------------------------------------------------
 
 DE_DATE_PATTERN_CONFIG: DatePattern = DatePattern(
     {
